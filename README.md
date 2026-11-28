@@ -31,10 +31,16 @@ Choose the extra that matches what you need.
 | `pip install "releso[visualize]"` | Plotting and figure export dependencies |
 | `pip install "releso[dev]"` | All optional runtime features, test tools, and documentation build tools |
 
-For an editable install from a local checkout, run this from the repository root.
+Development
+-----------
+
+From the repository root, install ReLeSO in editable mode and set up the
+pre-commit hooks for your checkout.
 
 ```console
 pip install -e ".[dev]"
+pip install pre-commit
+pre-commit install
 ```
 
 Documentation generation
