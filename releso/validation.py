@@ -166,7 +166,7 @@ class Validation(BaseModel):
         Returns:
             bool: Return True if a validation callback is needed else False.
         """
-        return self.validation_freq > 0
+        return self.validation_freq is not None and self.validation_freq > 0
 
     def get_callback(
         self,

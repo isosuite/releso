@@ -144,6 +144,8 @@ def test(
     assert validation.should_add_callback()
     validation.validation_freq = -1
     assert not validation.should_add_callback()
+    validation.validation_freq = None
+    assert not validation.should_add_callback()
 
     val_environment_parameters = (
         validation.get_environment_validation_parameters()
