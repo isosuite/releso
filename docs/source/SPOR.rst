@@ -72,6 +72,13 @@ To help the user in the development of these external task/steps the framework h
 
 Also look at the examples and tests to see how you can use internalized python functions to speed up execution.
 
+A successful step that declares ``additional_observations`` must use the communication
+interface and return those observations with the declared shapes. For a list of
+definitions, return a mapping from each declared name to its value. A scalar is
+accepted for a single-value definition. Missing values or incorrect shapes raise
+an error that identifies the step and observation. Steps skipped on reset and
+steps that fail to execute still use their configured default observations.
+
 Custom Python based SPOR object
 -------------------------------
 

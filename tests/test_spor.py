@@ -24,6 +24,7 @@ from releso.spor import (  # SPORObjectPythonFunction,; SPORObjectTypes,
     SPORObjectExecutor,
     SPORObjectExternalPythonFunction,
     SPORObjectInternalPythonFunction,
+    SPORObservationError,
 )
 from releso.verbosity import VerbosityLevel
 
@@ -1149,6 +1150,95 @@ def test_spor_list_run_simple(dir_save_location, clean_up_provider):
         environment_id=env_id,
     )
     clean_up_provider(dir_save_location)
+
+
+@pytest.mark.parametrize(
+    "payload, use_interface, message",
+    [
+        ({}, True, "did not return declared observation"),
+        ({}, False, "did not return declared observation"),
+        ({"observations": None}, True, "did not return declared observation"),
+        ({"observations": [1, 2]}, True, r"shape \(2,\); expected \(3,\)"),
+        (
+            {"observations": [1, 2, 3, 4]},
+            True,
+            r"shape \(4,\); expected \(3,\)",
+        ),
+        ({"observations": [1, 2, 3]}, True, None),
+    ],
+)
+def test_spor_list_validates_command_observations(
+    tmp_path, monkeypatch, payload, use_interface, message
+):
+    result = {"info": {}, "done": False, "reward": 2.0, **payload}
+
+    def run_command(*args):
+        return 0, str(result).encode()
+
+    monkeypatch.setattr("releso.spor.call_commandline", run_command)
+    spor = SPORList(
+        save_location=tmp_path,
+        steps=[
+            {
+                "name": "solver",
+                "execution_command": "python",
+                "working_directory": str(tmp_path),
+                "reward_on_error": 0.0,
+                "use_communication_interface": use_interface,
+                "stop_after_error": False,
+                "additional_observations": 3,
+            },
+        ],
+        reward_aggregation="sum",
+    )
+    name = spor.steps[0].additional_observations.name
+    previous_observations = {name: np.zeros(3)}
+    step_information = (previous_observations, 0.0, False, {})
+
+    if message:
+        with pytest.raises(SPORObservationError, match=f"'solver'.*{message}"):
+            spor.run(step_information, environment_id=uuid.uuid4())
+        np.testing.assert_array_equal(previous_observations[name], np.zeros(3))
+    else:
+        observations, reward, done, _ = spor.run(
+            step_information, environment_id=uuid.uuid4()
+        )
+        np.testing.assert_array_equal(observations[name], [1, 2, 3])
+        assert reward == pytest.approx(2.0)
+        assert not done
+
+
+def test_spor_list_reports_missing_named_python_observation(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    script = source / "solver.py"
+    script.write_text(
+        "def main(args, logger, func_data):\n"
+        "    return {'observations': {'pressure': 0.5}, 'reward': 0.0, "
+        "'done': False, 'info': {}}, func_data\n",
+        encoding="utf-8",
+    )
+    spor = SPORList(
+        save_location=tmp_path,
+        steps=[
+            {
+                "name": "postprocess",
+                "python_file_path": str(script),
+                "working_directory": str(tmp_path),
+                "reward_on_error": 0.0,
+                "use_communication_interface": True,
+                "additional_observations": [
+                    {"name": "pressure", "value_min": 0.0, "value_max": 1.0},
+                    {"name": "velocity", "value_min": 0.0, "value_max": 1.0},
+                ],
+            },
+        ],
+        reward_aggregation="sum",
+    )
+    previous_observations = {"velocity": np.array([0.25])}
+    with pytest.raises(SPORObservationError, match=r"'postprocess'.*velocity"):
+        spor.run((previous_observations, 0.0, False, {}), uuid.uuid4())
+    assert set(previous_observations) == {"velocity"}
 
 
 def test_spor_list_run_observations(dir_save_location, clean_up_provider):
