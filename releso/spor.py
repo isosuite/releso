@@ -582,7 +582,14 @@ class SPORObjectExecutor(SPORObject):
             returned_step_dict = literal_eval(
                 output.decode(sys.getdefaultencoding())
             )
-        except SyntaxError as err:
+        except (SyntaxError, ValueError) as err:
+            if self.additional_observations:
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned an unreadable response "
+                    "for its declared observations."
+                ) from err
+            if not isinstance(err, SyntaxError):
+                raise
             self.get_logger().warning(
                 f"An error was thrown while reading in the spor_com_interface "
                 f"return values of the step {self.name}. Please check that "
@@ -594,7 +601,7 @@ class SPORObjectExecutor(SPORObject):
         self.spor_com_interface_add(returned_step_dict, step_dict)
 
     def spor_com_interface_add(
-        self, returned_step_dict: dict[str, Any], step_dict: dict[str, Any]
+        self, returned_step_dict: object, step_dict: dict[str, Any]
     ):
         """Add returned step information of the spor com interface.
 
@@ -606,6 +613,14 @@ class SPORObjectExecutor(SPORObject):
             step_dict (Dict): Dictionary containing the existing step return values.
                 This dictionary is modified in place.
         """
+        if not isinstance(returned_step_dict, dict):
+            message = (
+                f"SPOR step {self.name!r} must return a dictionary with "
+                f"its results, got {type(returned_step_dict).__name__}."
+            )
+            if self.additional_observations:
+                raise SPORObservationError(message)
+            raise TypeError(message)
         observations = self._read_observations(
             returned_step_dict.get("observations")
         )
@@ -624,13 +639,14 @@ class SPORObjectExecutor(SPORObject):
         step_dict["done"] = step_dict["done"] or returned_step_dict["done"]
         step_dict["reward"] = returned_step_dict["reward"]
 
-    def _read_observations(self, payload: Any) -> dict[str, np.ndarray]:
+    def _read_observations(self, payload: Any) -> dict[str, Any]:
         """Validate the step payload before merging its declared observations."""
         definitions = self.additional_observations
         if not definitions:
             return {}
 
-        if not isinstance(definitions, list):
+        named_observations = isinstance(definitions, list)
+        if not named_observations:
             payload = {definitions.name: payload}
             definitions = [definitions]
 
@@ -659,6 +675,11 @@ class SPORObjectExecutor(SPORObject):
                     f"SPOR step {self.name!r} returned an invalid value for "
                     f"observation {definition.name!r}."
                 ) from error
+            if observation.dtype.kind not in "biuf":
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned a nonnumeric value "
+                    f"for observation {definition.name!r}."
+                )
             if (
                 not isinstance(definition, ObservationDefinitionMulti)
                 and observation.ndim == 0
@@ -670,7 +691,10 @@ class SPORObjectExecutor(SPORObject):
                     f"{definition.name!r} with shape {observation.shape}; "
                     f"expected {expected_shape}."
                 )
-            observations[definition.name] = observation
+            # Preserve the representation sent to later SPOR steps.
+            observations[definition.name] = (
+                value if named_observations else observation
+            )
         return observations
 
     def run(
@@ -831,15 +855,7 @@ class SPORObjectPythonFunction(SPORObjectExecutor):
                     )
             else:
                 if self.use_communication_interface:
-                    if isinstance(output, dict):
-                        self.spor_com_interface_add(output, step_return)
-                    else:  # this should never be accessed with python funcs
-                        raise RuntimeError(
-                            "The output of the internalized python function "
-                            "is not a dictionary. Please check the function "
-                            "and the documentation."
-                        )  # pragma: no cover
-                        # self.spor_com_interface_read(output, step_return)
+                    self.spor_com_interface_add(output, step_return)
                 else:
                     self._read_observations(None)
                 if self.reward_on_completion:

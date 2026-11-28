@@ -74,10 +74,13 @@ Also look at the examples and tests to see how you can use internalized python f
 
 A successful step that declares ``additional_observations`` must use the communication
 interface and return those observations with the declared shapes. For a list of
-definitions, return a mapping from each declared name to its value. A scalar is
-accepted for a single-value definition. Missing values or incorrect shapes raise
-an error that identifies the step and observation. Steps skipped on reset and
-steps that fail to execute still use their configured default observations.
+definitions, return a dictionary from each declared name to its value. A numeric
+scalar is accepted for a single-value definition and remains a scalar when
+passed to later SPOR steps. Missing or nonnumeric values and incorrect shapes
+raise an error that identifies the step and observation. Unreadable responses
+and responses other than dictionaries also raise an error for steps that
+declare observations. Steps skipped on reset and steps that fail to execute
+still use their configured default observations.
 
 Custom Python based SPOR object
 -------------------------------
