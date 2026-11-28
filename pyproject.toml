@@ -43,34 +43,26 @@ repository = "https://github.com/isosuite/releso.git"
 all = [
     "splinepy[all]>=0.1.2",
     "torchvision",
+    "releso[visualize]",
 ]
-test = [
-    "pytest",
-    "pytest-cov",
-    "requests",
-    "splinepy[all]>=0.1.2",
-    "torchvision",
-]
-docs = [
+build = [
     "sphinx",
     "sphinx-rtd-theme",
     "sphinx-jsonschema",
+]
+docs = ["releso[build]"]
+test = [
+    "releso[all]",
+    "pytest",
+    "pytest-cov",
+    "requests",
 ]
 visualize = [
     "plotly",
     "kaleido",
+    "matplotlib",
 ]
-dev = [
-    "splinepy[all]>=0.1.2",
-    "torchvision",
-    "pytest",
-    "pytest-cov",
-    "sphinx",
-    "sphinx-rtd-theme",
-    "sphinx-jsonschema",
-    "plotly",
-    "kaleido",
-]
+dev = ["releso[test,docs]"]
 
 [project.scripts]
 releso = "releso.__main__:entry"
