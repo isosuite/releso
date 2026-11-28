@@ -61,12 +61,10 @@ templates_path = ["_templates"]
 autosummary_templates = ["_templates"]
 autodoc_mock_imports = [
     "plotly",
-    "gymnasium",
     "vedo",
     "matplotlib",
     "imageio",
     "torchvision",
-    "torch",
 ]
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),

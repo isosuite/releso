@@ -25,13 +25,11 @@ Choose the extra that matches what you need.
 
 | Command | Includes |
 | --- | --- |
-| `pip install "releso[all]"` | Spline-based geometry and image observation dependencies |
-| `pip install "releso[docs]"` | Tools for building the documentation |
-| `pip install "releso[test]"` | Dependencies for running the test suite |
+| `pip install "releso[all]"` | All optional runtime features, including spline geometry, image observations, and visualization |
+| `pip install "releso[build]"` or `pip install "releso[docs]"` | Documentation build tools |
+| `pip install "releso[test]"` | All optional runtime features and test tools |
 | `pip install "releso[visualize]"` | Plotting and figure export dependencies |
-| `pip install "releso[dev]"` | Development, testing, documentation, and visualization tools |
-
-Combine extras with commas, for example `pip install "releso[all,visualize]"`.
+| `pip install "releso[dev]"` | All optional runtime features, test tools, and documentation build tools |
 
 For an editable install from a local checkout, run this from the repository root.
 
@@ -46,7 +44,7 @@ To build the documentation from a local checkout, run these commands from the
 repository root.
 
 ```console
-pip install ".[docs]"
+pip install ".[build]"
 cd docs
 make html
 ```

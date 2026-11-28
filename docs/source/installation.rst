@@ -13,8 +13,9 @@ The following packages are optional and bring further capabilities to the framew
  - splinepy -> Spline based geometries
  - gustaf -> If Free Form Deformations is used
  - torchvision -> If Image based observations are used
+ - Plotly, Kaleido, and Matplotlib -> Visualization and figure export
 
-These can be automatically install via the following command:
+Install all optional runtime dependencies with:
 
 .. code-block:: console
 
