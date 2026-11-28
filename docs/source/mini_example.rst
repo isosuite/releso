@@ -275,6 +275,13 @@ The general part of the *hjson* file defines the number of episodes, the number 
     {
         "agent": {...},
         "environment": {...},
+        "validation": {
+            "validation_values": [0],
+            "save_best_agent": false,
+            "validate_on_training_end": true,
+            "max_timesteps_in_episode": 50,
+            "reward_on_episode_exceeds_max_timesteps": 0
+        },
         "number_of_timesteps": 100000,
         "number_of_episodes": 100000,
         "save_location": "mini_example_{}/",
@@ -287,4 +294,13 @@ The general part of the *hjson* file defines the number of episodes, the number 
 
 The ``number_of_timesteps`` defines the number of timesteps that should be used for training. The *number_of_episodes* defines the number of episodes that should be used for training. The *save_location* defines the location where the logs should be saved. The ``verbosity`` defines the verbosity of the logs.
 
-In the full example can be found in the *examples* folder of the ReLeSO repository.
+From the repository root, run a single evaluation episode with the configured
+PPO agent without training it:
+
+.. code-block:: console
+
+    cd examples/mini_example
+    releso run -i mini_example.hjson --validate-only
+
+The evaluation uses a newly initialized policy and stops after at most 50 steps.
+The results are written to the run's environment log.

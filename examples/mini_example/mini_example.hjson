@@ -84,6 +84,13 @@
             "number_of_cores": 1
         }
     },
+    "validation": {
+        "validation_values": [0],
+        "save_best_agent": false,
+        "validate_on_training_end": true,
+        "max_timesteps_in_episode": 50,
+        "reward_on_episode_exceeds_max_timesteps": 0
+    },
     "number_of_timesteps": 100000,
     "number_of_episodes": 100000,
     "save_location": "mini_example_{}/",
