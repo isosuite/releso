@@ -21,6 +21,27 @@ from releso.verbosity import VerbosityLevel
 
 
 @pytest.mark.parametrize(
+    "ent_coef,target_entropy",
+    [(0.2, -2.0), ("0.2", "-2.0"), ("auto", "auto"), ("auto_0.1", "auto")],
+)
+def test_sac_entropy_preserves_input_types(
+    ent_coef, target_entropy, dir_save_location
+):
+    agent = SACAgent(
+        type="SAC",
+        policy="MlpPolicy",
+        save_location=dir_save_location,
+        ent_coef=ent_coef,
+        target_entropy=target_entropy,
+    )
+
+    assert type(agent.ent_coef) is type(ent_coef)
+    assert agent.ent_coef == ent_coef
+    assert type(agent.target_entropy) is type(target_entropy)
+    assert agent.target_entropy == target_entropy
+
+
+@pytest.mark.parametrize(
     "log_name",
     [
         (None),

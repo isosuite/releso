@@ -72,11 +72,15 @@ class MeshExporter(BaseModel):
         Returns:
             Model input with an absolute export path.
         """
-        if not isinstance(values, dict):
+        if not isinstance(values, dict) or "export_path" not in values:
             return values
-        export_path = values.get("export_path")
+        export_path = values["export_path"]
         if not isinstance(export_path, (str, pathlib.Path)):
-            return values
+            raise ParserException(
+                "MeshExporter",
+                "export_path",
+                "The export path must be a string or a Path.",
+            )
         path = pathlib.Path(export_path).expanduser().resolve()
         mesh_format = values.get("format")
         if mesh_format == "mixd":

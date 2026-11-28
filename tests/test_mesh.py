@@ -14,6 +14,7 @@ from releso.mesh import MeshExporter, MeshIOMesh, MixdMesh
     "path, mesh_format, expected, error",
     [
         ("test", "test", False, "mesh_format='test' is not supported"),
+        (123, "mixd", False, "The export path must be a string or a Path."),
         (
             "test.txt",
             "mixd",

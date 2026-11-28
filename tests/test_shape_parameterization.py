@@ -10,6 +10,28 @@ from releso.util.logger import VerbosityLevel
 
 
 @pytest.mark.parametrize(
+    "control_points",
+    [
+        [np.array([0.0, 1.5]), np.array([2.0, 3.5])],
+        np.array([[0.0, 1.5], [2.0, 3.5]]),
+    ],
+)
+def test_shape_definition_accepts_numpy_control_points(
+    control_points, dir_save_location
+):
+    shape = ShapeDefinition(
+        control_points=control_points, save_location=dir_save_location
+    )
+
+    assert shape.get_parameter_values() == [[0.0, 1.5], [2.0, 3.5]]
+    assert all(
+        isinstance(coordinate, VariableLocation)
+        for point in shape.control_points
+        for coordinate in point
+    )
+
+
+@pytest.mark.parametrize(
     "current_position, error",
     [
         (0, False),

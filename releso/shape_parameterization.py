@@ -280,18 +280,23 @@ class ShapeDefinition(BaseModel):
         Returns:
             [type]: validated value
         """
+        if isinstance(v, np.ndarray):
+            v = v.tolist()
         if not isinstance(v, (list, tuple)):
             return v
         return [
-            cls._convert_control_point(row, info.data.get("save_location"))
-            if isinstance(row, (list, tuple))
-            else row
+            cls._convert_control_point(
+                row.tolist() if isinstance(row, np.ndarray) else row,
+                info.data.get("save_location"),
+            )
             for row in v
         ]
 
     @staticmethod
     def _convert_control_point(point, save_location):
         """Normalize numeric coordinates before model validation."""
+        if not isinstance(point, (list, tuple)):
+            return point
         new_list = []
         for element in point:
             if isinstance(element, (VariableLocation, dict)):
