@@ -4,8 +4,8 @@ This files holds functions which can be used in custom command line spor object
 scripts.
 Tried to keep this as package independent as possible, to make it easier to
 copy these functions into your own scripts. If you need to have other python
-versions/special environment to run your scripts in. The pydantic dependency
-can be exchanged for a string.
+versions or environments to run your scripts in, these helpers use only the
+Python standard library.
 """
 
 from __future__ import annotations
@@ -15,8 +15,7 @@ import json
 from os import PathLike
 from pathlib import Path
 from typing import Any
-
-from pydantic import UUID4
+from uuid import UUID
 
 
 def spor_com_parse_arguments(
@@ -48,7 +47,7 @@ def spor_com_parse_arguments(
         "--run_id",
         dest="run_id",
         action="store",
-        type=UUID4,  # can also be a string. If pydantic is not available.
+        type=UUID,
         required=True,
         help="Id of the SPOR_Communication interface for this "
         "specific spor object.",
