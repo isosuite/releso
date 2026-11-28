@@ -10,100 +10,45 @@ Reinforcement Learning based Shape Optimization. Please look into the
 Documentation for information on how it works. The instruction on how the
 documentation can be built is given below as well as the instruction on how the
 package can be installed.
-Alternatively, it can be installed from `pip` via `pip install releso`.
 
-
-Documentation generation
-========================
-
-Install and usage instructions are provided in the documentation of the
-project. The documentation can be built with the use of sphinx which is a `python`
-tool to generate documentation.
-> The sphinx packages can either be installed in the project python environment
-or in a separate environment. If it does not matter in which python environment
-sphinx is installed ignore the first two lines.
-
-The following command line calls create a conda environment with all necessary
-dependencies for building the documentation.
-``` console
-(base) $ conda create -n sphinx python=3.11
-(base) $ conda activate sphinx
-(sphinx) $ pip install ".[docs]"
-```
-
-The documentation is built by executing the following command inside the folder
-`docs/`. After executing the command the documentation should be available
-inside the folder [`docs/build/html/`](docs/build/html)
-
-``` console
-(sphinx) $ make html
-```
 
 Installation
 ============
 
-This section covers the installation process of the framework and its
-prerequisites. The first thing to note is that with version 0.1.0 the strict
-dependency on `splinepy` is not present anymore. But if the
-geometry is to be parameterized by a Spline and the method of Free Form
-Deformation is to be used to deform a mesh, `splinepy` is still
-necessary.
-
-Prerequisites
--------------
-To use `ReLeSO` the following packages have to be installed:
- - pydantic>=2.14.4,<3
- - stable-baselines3
- - tensorboard
- - hjson
-
-The packages can be installed via pip or conda with the following commands:
-
-**pip** (activation of the venv should be done beforehand)
-
-``` console
-(.venv) $ pip install "pydantic>=2.14.4,<3" stable-baselines3 tensorboard hjson
-```
-
-**conda**
-
-``` console
-(base) $ conda create -n releso python=3.11 "pydantic>=2.14.4,<3" tensorboard
-(base) $ conda activate releso
-(releso) $ pip install stable-baselines3 hjson
-```
-
-If the spline-based shape optimization functionality is needed, the package
-``splinepy`` is needed. Please visit
-[`splinepy` on github](https://github.com/isosuite/splinepy) for installation
-instructions.
-
-**Development**
-
-To develop the framework further the sphinx package should also be installed
-with the currently used sphinx html theme ``sphinx_rtd_theme``.
-This can be done via:
-
-``` console
-(releso) $ pip install sphinx sphinx_rtd_theme
-```
-
-Framework
----------
-
-After installing all prerequisites the framework itself can be installed by
-running the command below in the main repository folder.
-
-**Non-development**
+Install ReLeSO from PyPI in your active Python environment.
 
 ```console
-(releso) $ pip install .
+pip install releso
 ```
 
-**Development**
+Choose the extra that matches what you need.
 
-``` console
-(releso) $ pip install -e ".[dev]"
-(releso) $ pip install pre-commit
-(releso) $ pre-commit install
+| Command | Includes |
+| --- | --- |
+| `pip install "releso[all]"` | Spline-based geometry and image observation dependencies |
+| `pip install "releso[docs]"` | Tools for building the documentation |
+| `pip install "releso[test]"` | Dependencies for running the test suite |
+| `pip install "releso[visualize]"` | Plotting and figure export dependencies |
+| `pip install "releso[dev]"` | Development, testing, documentation, and visualization tools |
+
+Combine extras with commas, for example `pip install "releso[all,visualize]"`.
+
+For an editable install from a local checkout, run this from the repository root.
+
+```console
+pip install -e ".[dev]"
 ```
+
+Documentation generation
+========================
+
+To build the documentation from a local checkout, run these commands from the
+repository root.
+
+```console
+pip install ".[docs]"
+cd docs
+make html
+```
+
+The generated documentation is in [`docs/build/html/`](docs/build/html).
