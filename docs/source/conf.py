@@ -87,15 +87,6 @@ nitpick_ignore = [
     ("py:class", "pydantic.types.UUID4"),
     ("py:class", "UUID4"),
     ("py:class", "pydantic.types.FilePath"),
-    # conint() dynamically generates this class.
-    ("py:class", "releso.base_parser.ConstrainedIntValue"),
-    ("py:class", "releso.mesh.ConstrainedIntValue"),
-    ("py:class", "releso.validation.ConstrainedIntValue"),
-    ("py:class", "releso.spor.ConstrainedIntValue"),
-    ("py:class", "releso.spline.ConstrainedIntValue"),
-    ("py:class", "releso.parser_environment.ConstrainedIntValue"),
-    ("py:class", "releso.shape_parameterization.ConstrainedIntValue"),
-    ("py:class", "types.ConstrainedListValue"),
 ]
 # show type hints in doc body instead of signature
 # autodoc_typehints = "both"
