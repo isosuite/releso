@@ -10,8 +10,7 @@ import copy
 from typing import Any
 
 import numpy as np
-from pydantic.class_validators import root_validator, validator
-from pydantic.types import conint
+from pydantic.v1 import conint, root_validator, validator
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException

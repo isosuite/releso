@@ -7,9 +7,14 @@ from abc import abstractmethod
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import Field, PrivateAttr
-from pydantic.class_validators import root_validator, validator
-from pydantic.types import FilePath, conint
+from pydantic.v1 import (
+    Field,
+    FilePath,
+    PrivateAttr,
+    conint,
+    root_validator,
+    validator,
+)
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException

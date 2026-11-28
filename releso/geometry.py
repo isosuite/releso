@@ -11,7 +11,7 @@ from uuid import UUID
 
 import numpy as np
 from gymnasium import spaces
-from pydantic import PrivateAttr
+from pydantic.v1 import PrivateAttr
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException

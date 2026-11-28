@@ -52,7 +52,7 @@ necessary.
 Prerequisites
 -------------
 To use `ReLeSO` the following packages have to be installed:
- - pydantic<2
+ - pydantic>=2.14.4,<3
  - stable-baselines3
  - tensorboard
  - hjson
@@ -71,7 +71,7 @@ The packages can be installed via pip or conda with the following commands:
 **conda**
 
 ``` console
-(base) $ conda create -n releso python=3.11 "pydantic<2" tensorboard
+(base) $ conda create -n releso python=3.11 "pydantic>=2.14.4,<3" tensorboard
 (base) $ conda activate releso
 (releso) $ pip install stable-baselines3 hjson
 ```

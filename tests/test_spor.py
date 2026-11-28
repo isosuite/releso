@@ -9,7 +9,7 @@ from collections.abc import Iterable
 import numpy as np
 import pytest
 from conftest import dir_save_location_path
-from pydantic import ValidationError
+from pydantic.v1 import ValidationError
 
 from releso.observation import (
     ObservationDefinition,

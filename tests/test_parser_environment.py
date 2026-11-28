@@ -5,7 +5,7 @@ import gymnasium as gym
 import numpy as np
 import pytest
 from conftest import dir_save_location_path
-from pydantic import ValidationError
+from pydantic.v1 import ValidationError
 
 from releso.parser_environment import Environment, MultiProcessing
 from releso.verbosity import VerbosityLevel
