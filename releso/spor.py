@@ -24,11 +24,18 @@ import sys
 import traceback
 from ast import literal_eval
 from timeit import default_timer as timer
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 import numpy as np
-from pydantic.v1 import UUID4, Field, PrivateAttr, conint, validator
+from pydantic import (
+    UUID4,
+    Field,
+    PositiveInt,
+    PrivateAttr,
+    ValidationInfo,
+    field_validator,
+)
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException
@@ -59,7 +66,7 @@ class MultiProcessor(BaseModel):
     #: Max core count to use for this parallelization option. This variable
     #: is not shared between tasks or environments so the user has to split
     #: these up before hand.
-    max_core_count: conint(ge=1)
+    max_core_count: PositiveInt
     #: Whether or not to always use the multiprocessing option. This is
     #: helpful if multiprocessing command prefix is needed even if core count
     #: is 1. Defaults to *False*.
@@ -192,10 +199,10 @@ class SPORObject(BaseModel):
     #: Whether or not the first time setup still needs to be done.
     _first_time_setup_not_done: bool = PrivateAttr(True)
 
-    @validator("additional_observations", pre=True)
+    @field_validator("additional_observations", mode="before")
     @classmethod
     def validate_additional_observations(
-        cls, v: str, values: dict[str, Any]
+        cls, v: str, info: ValidationInfo
     ) -> (
         ObservationDefinition
         | ObservationDefinitionMulti
@@ -208,33 +215,33 @@ class SPORObject(BaseModel):
 
         Args:
             v (str): See pydantic
-            values (Dict[str, Any]):  See pydantic
+            info: Validation context and previously validated fields.
 
         Returns:
             Union[
                 ObservationDefinition, ObservationDefinitionMulti,
                 List[ObservationDefinition]]: Pre validated values.
         """
-        if not isinstance(v, (dict, list)):
-            if int(v) != 0:
-                # We might want to deprecate the hidden option to instantiate
-                #  additional observations via an int. Building up a default
-                #  observation definition.
-                # TODO: change name to something more meaningful for example
-                # using the function name values["name"]
-                v = {
-                    "name": f"unnamed_{uuid4()!s}",
-                    "value_min": -1,
-                    "value_max": 1,
-                    "observation_shape": [int(v)],
-                    "value_type": "float",
-                    "save_location": values["save_location"],
-                }
-
-            else:
-                v = None
-
-        return v
+        if v is None or isinstance(
+            v, (dict, list, ObservationDefinition, ObservationDefinitionMulti)
+        ):
+            return v
+        try:
+            size = int(v)
+        except (TypeError, ValueError, OverflowError) as error:
+            raise ValueError(
+                "Expected an observation definition or count."
+            ) from error
+        if size == 0:
+            return None
+        return {
+            "name": f"unnamed_{uuid4()!s}",
+            "value_min": -1,
+            "value_max": 1,
+            "observation_shape": [size],
+            "value_type": "float",
+            "save_location": info.data.get("save_location"),
+        }
 
     def get_observations(
         self,
@@ -339,7 +346,9 @@ class SPORObjectExecutor(SPORObject):
     """
 
     #: Definition of the multi-processor. Defaults to *None*.
-    multi_processor: MultiProcessor | MPIClusterMultiProcessor | None = None
+    multi_processor: MultiProcessor | MPIClusterMultiProcessor | None = Field(
+        default=None, union_mode="left_to_right"
+    )
     #: whether or not to use the SPOR communication interface.
     #: Defaults to *False*.
     use_communication_interface: bool = False
@@ -359,7 +368,7 @@ class SPORObjectExecutor(SPORObject):
     #: identify the job/correct worker
     _run_id: UUID4 = PrivateAttr(default=None)
 
-    @validator("working_directory")
+    @field_validator("working_directory")
     @classmethod
     def validate_working_directory_path(cls, v: str):
         """Validator working_directory.
@@ -399,10 +408,10 @@ class SPORObjectExecutor(SPORObject):
                 )
         return v
 
-    @validator("add_step_information")
+    @field_validator("add_step_information")
     @classmethod
     def validate_add_step_information_only_true_if_also_spor_com_is_true(
-        cls, v: str, values: dict[str, Any]
+        cls, v: str, info: ValidationInfo
     ):
         """Validator add_step_information.
 
@@ -411,7 +420,7 @@ class SPORObjectExecutor(SPORObject):
 
         Args:
             v (str): Object to validate
-            values (str): Already validated values
+            info: Validation context and previously validated fields.
 
         Raises:
             ParserException: If path is not correct, this error is thrown.
@@ -420,7 +429,7 @@ class SPORObjectExecutor(SPORObject):
             str: value
         """
         if v:
-            if values.get("use_communication_interface"):
+            if info.data.get("use_communication_interface"):
                 pass
             else:
                 raise ParserException(
@@ -926,7 +935,7 @@ class SPORObjectExternalPythonFunction(SPORObjectPythonFunction):
     #: persistent function data is not touched by releso
     _func_data: Any | None = PrivateAttr(default=None)
 
-    @validator("python_file_path")
+    @field_validator("python_file_path")
     @classmethod
     def validate_execution_command_path(cls, v: str):
         """Validator of the path to the python file.
@@ -1076,7 +1085,7 @@ class SPORObjectCommandLine(SPORObjectExecutor):
     #: applicable, added separately.
     command_options: list[str] = Field(default_factory=list)
 
-    @validator("execution_command")
+    @field_validator("execution_command")
     @classmethod
     def validate_execution_command_path(cls, v: str):
         """Validator execution_command.
@@ -1253,11 +1262,12 @@ class SPORObjectCommandLine(SPORObjectExecutor):
         )
 
 
-SPORObjectTypes = (
+SPORObjectTypes = Annotated[
     SPORObjectCommandLine
     | SPORObjectExternalPythonFunction
-    | SPORObjectInternalPythonFunction
-)
+    | SPORObjectInternalPythonFunction,
+    Field(union_mode="left_to_right"),
+]
 
 
 class SPORList(BaseModel):

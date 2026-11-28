@@ -5,15 +5,15 @@ from __future__ import annotations
 import pathlib
 from abc import abstractmethod
 from enum import Enum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic.v1 import (
+from pydantic import (
     Field,
     FilePath,
+    PositiveInt,
     PrivateAttr,
-    conint,
-    root_validator,
-    validator,
+    field_validator,
+    model_validator,
 )
 
 from releso.base_model import BaseModel
@@ -55,9 +55,9 @@ class MeshExporter(BaseModel):
     #: This is the value is returned when the export path is queried.
     _export_path_changed: str | None = PrivateAttr(default=None)
 
-    @root_validator(pre=True)
+    @model_validator(mode="before")
     @classmethod
-    def validate_path_has_correct_ending(cls, values) -> pathlib.Path:
+    def validate_path_has_correct_ending(cls, values: Any) -> Any:
         """Validator export_path.
 
         Validate, that the given path has the correct suffix and that the path
@@ -70,10 +70,14 @@ class MeshExporter(BaseModel):
             ParserException: If validation fails throws this error.
 
         Returns:
-            pathlib.Path:
-                Path to where the mesh should per default be exported to.
+            Model input with an absolute export path.
         """
-        path = pathlib.Path(values.get("export_path")).expanduser().resolve()
+        if not isinstance(values, dict):
+            return values
+        export_path = values.get("export_path")
+        if not isinstance(export_path, (str, pathlib.Path)):
+            return values
+        path = pathlib.Path(export_path).expanduser().resolve()
         mesh_format = values.get("format")
         if mesh_format == "mixd":
             if path.suffix == "":
@@ -90,8 +94,7 @@ class MeshExporter(BaseModel):
             raise ParserException(
                 "MeshExporter", "format", f"{mesh_format=} is not supported."
             )
-        values["export_path"] = path
-        return values
+        return {**values, "export_path": path}
 
     def get_export_path(self) -> pathlib.Path:
         """Direct return of object variable.
@@ -145,9 +148,9 @@ class Mesh(BaseModel):
     path: str | pathlib.Path | None = None
     #: Path to the default export location of the mesh during environment
     #: operations. (So that the solver can use it.)
-    export: MeshExporter | None
+    export: MeshExporter | None = None
     #: Number of dimensions of the mesh.
-    dimensions: conint(ge=1)
+    dimensions: PositiveInt
 
     @abstractmethod
     def get_mesh(self) -> GustafMeshTypes:
@@ -217,7 +220,7 @@ class MixdMesh(Mesh):
         default=True,
     )
     #: Number of dimensions of the mesh.
-    dimensions: conint(ge=1)
+    dimensions: PositiveInt
 
     def get_mesh(self) -> GustafMeshTypes:
         """Calls the correct method to load the mesh for the gustaf library.
@@ -243,17 +246,13 @@ class MixdMesh(Mesh):
         self.get_logger().info("Done loading mesh.")
         return mesh
 
-    @root_validator
-    @classmethod
-    def validate_mxyz_mien_path(cls, values: dict[str, Any]) -> dict[str, Any]:
+    @model_validator(mode="after")
+    def validate_mxyz_mien_path(self) -> MixdMesh:
         """Validator for the whole class.
 
         Path to mxyz and mien files are correctly given. If mxyz_path and
         mien_path are given these are used. If not mxyz and mien path are
         generated from path.
-
-        Args:
-            values (Dict[str, Any]): All variables in a dict.
 
         Notes:
             Yes this function is overly complicated but so be it.
@@ -263,26 +262,19 @@ class MixdMesh(Mesh):
             found.
 
         Returns:
-            Dict[str, Any]:
-                All variables of the object. Hopefully with correct mien and
-                mxyz paths
+            MixdMesh: Mesh with its file paths set.
         """
         get_parser_logger().debug("Validating mesh file:")
-        if (
-            "mxyz_path" in values
-            and values["mxyz_path"]
-            and "mien_path" in values
-            and values["mien_path"]
-        ):
+        if self.mxyz_path and self.mien_path:
             get_parser_logger().info(
                 "Mesh files are defined by mxyz_path and mien_path."
             )
-            return values
-        elif values.get("path"):
+            return self
+        elif self.path:
             get_parser_logger().debug(
                 "Trying to find mxyz_path and mien_path from path variable."
             )
-            path = pathlib.Path(values["path"]).expanduser().resolve()
+            path = pathlib.Path(self.path).expanduser().resolve()
             mxyz_path = None
             mien_path = None
             if path.exists():
@@ -392,14 +384,14 @@ class MixdMesh(Mesh):
                     mxyz_path = path.with_suffix(".mien")
 
             if mien_path:
-                values["mien_path"] = mien_path
-                values["mxyz_path"] = mxyz_path
-                values["path"] = mxyz_path.parent
+                self.mien_path = mien_path
+                self.mxyz_path = mxyz_path
+                self.path = mxyz_path.parent
             else:
                 ParserException(
                     "MixdMesh", "path", "Could not locate mien and mxyz path"
                 )
-            return values
+            return self
         raise ParserException(
             "Mesh",
             "[mien_|mxyz_|]path",
@@ -416,7 +408,7 @@ class MeshIOMesh(Mesh):
     updated.
     """
 
-    @validator("path")
+    @field_validator("path")
     @classmethod
     def check_if_extension_is_supported_by_gustaf(cls, value) -> pathlib.Path:
         """Checks if the path given exists and the mesh type is supported.
@@ -498,4 +490,4 @@ class MeshIOMesh(Mesh):
         return mesh
 
 
-MeshTypes = MeshIOMesh | MixdMesh
+MeshTypes = Annotated[MeshIOMesh | MixdMesh, Field(union_mode="left_to_right")]

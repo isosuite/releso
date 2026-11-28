@@ -168,7 +168,7 @@ def main(args) -> pathlib.Path:
     ###########################
 
     if args.json_validate:
-        pprint.pprint(optimization_object.dict())
+        pprint.pprint(optimization_object.model_dump(serialize_as_any=True))
         return
 
     ###########################

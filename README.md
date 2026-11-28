@@ -57,15 +57,12 @@ To use `ReLeSO` the following packages have to be installed:
  - tensorboard
  - hjson
 
- > The `pydantic` package currently needs to be on version 1.\*, we welcome
- anyone wanting to update `releso` to the new `pydantic` version.
-
 The packages can be installed via pip or conda with the following commands:
 
 **pip** (activation of the venv should be done beforehand)
 
 ``` console
-(.venv) $ pip install pydantic stable-baselines3 tensorboard hjson
+(.venv) $ pip install "pydantic>=2.14.4,<3" stable-baselines3 tensorboard hjson
 ```
 
 **conda**

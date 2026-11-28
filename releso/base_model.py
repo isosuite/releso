@@ -11,7 +11,7 @@ import pathlib
 from collections import OrderedDict
 from typing import Any
 
-from pydantic import v1 as pydantic
+import pydantic
 
 from releso.util.logger import logging
 from releso.util.util_funcs import get_path_extension
@@ -49,6 +49,10 @@ class BaseModel(pydantic.BaseModel):
     Base class for all ReLeSO classes which are needed for the command line
     based application of this toolbox.
     """
+
+    model_config = pydantic.ConfigDict(
+        extra="forbid", coerce_numbers_to_str=True
+    )
 
     #: Definition of the save location of the
     #: logs and validation results. Should be given as a standard string will
@@ -155,10 +159,3 @@ class BaseModel(pydantic.BaseModel):
         if self.logger_name and "multiprocessing" in self.logger_name:
             return multiprocessing.get_logger()
         return logging.getLogger(self.logger_name)
-
-    # makes it that pydantic returns an error if unknown keywords are given
-    class Config:
-        """Used to add pydantic configurations."""
-
-        #: Forbids superfluous keywords for object definitions.
-        extra = pydantic.Extra.forbid

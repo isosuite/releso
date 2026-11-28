@@ -2,7 +2,7 @@ import copy
 
 import numpy as np
 import pytest
-from pydantic.v1 import ValidationError
+from pydantic import ValidationError
 
 from releso.shape_parameterization import VariableLocation
 from releso.spline import (
@@ -334,7 +334,7 @@ def test_bspline_definition_initiate(
             None,
             None,
             None,
-            "weights\n  field required",
+            (("weights",), "missing"),
             False,
         ),
         (
@@ -374,7 +374,7 @@ def test_bspline_definition_initiate(
             None,
             ["0.5", "asdsad", 0.4],
             None,
-            "value is not a valid float",
+            (("weights", 1, "float"), "float_parsing"),
             False,
         ),
         # (
@@ -430,7 +430,13 @@ def test_nurbs_definition_initiate(
     if error:
         with pytest.raises(ValidationError) as err:
             NURBSDefinition(**init_dict)
-        assert error in str(err.value)
+        if isinstance(error, tuple):
+            assert error in [
+                (detail["loc"], detail["type"])
+                for detail in err.value.errors()
+            ]
+        else:
+            assert error in str(err.value)
         return
     nurbs_def = NURBSDefinition(**init_dict)
     assert nurbs_def.control_points == spline_def.control_points

@@ -11,7 +11,7 @@ from copy import deepcopy
 from typing import Any
 
 import numpy as np
-from pydantic.v1 import Field, PrivateAttr, conint
+from pydantic import Field, NonNegativeInt, PositiveInt, PrivateAttr
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.callbacks import StopTrainingOnMaxEpisodes
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv
@@ -42,15 +42,15 @@ class BaseParser(BaseModel):
     #: case
     environment: Environment
     #: Number of timesteps the training process should run for
-    number_of_timesteps: conint(ge=1)
+    number_of_timesteps: PositiveInt
     #: Number of episodes the training process should run for. If given both
     #: timesteps and max episodes can stop the trainings progress.
     #: Default: None
-    number_of_episodes: conint(ge=1) | None = None
+    number_of_episodes: PositiveInt | None = None
     #: Definition of the validation . Defaults to None.
     validation: Validation | None = None
     #: Number of environments to train in parallel. Defaults to None.
-    n_environments: conint(ge=1) | None = 1
+    n_environments: PositiveInt | None = 1
     #: Should training parameters be normalized to the number of environments?
     #: If True the number of steps between learnings are divided by the number
     #: of environments. This increases the training speed for PPO and A2C
@@ -64,7 +64,7 @@ class BaseParser(BaseModel):
     #: Number of episodes after which the episode_log is updated. It will be
     #: updated at the end of the training in any case. But making this number
     #: higher will lower the computational overhead. Defaults to 100.
-    episode_log_update: conint(ge=1) = 100
+    episode_log_update: PositiveInt = 100
     #: Flag indicating whether the step information (like actions,
     #: observations, ...) should be logged to file. Defaults to False.
     export_step_log: bool = False
@@ -72,7 +72,7 @@ class BaseParser(BaseModel):
     #: updated at the end of the training in any case. But making this number
     #: higher will lower the computational overhead. Defaults to 0 which
     #: triggers the output after every episode.
-    step_log_update: conint(ge=0) = 0
+    step_log_update: NonNegativeInt = 0
     #: Flag indicating whether the step_log should also contain the
     #: information of the environment step. Defaults to False.
     step_log_info: bool = False

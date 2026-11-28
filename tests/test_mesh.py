@@ -3,7 +3,7 @@ import pathlib
 import shutil
 
 import pytest
-from pydantic.v1 import ValidationError
+from pydantic import ValidationError
 
 from releso.mesh import MeshExporter, MeshIOMesh, MixdMesh
 

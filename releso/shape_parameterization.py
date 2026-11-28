@@ -12,11 +12,17 @@ Note:
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from typing import Any
 
 import numpy as np
-from pydantic.v1 import PrivateAttr, conint, root_validator, validator
+from pydantic import (
+    Field,
+    PositiveInt,
+    PrivateAttr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException
@@ -34,12 +40,12 @@ class VariableLocation(BaseModel):
     #: dimension
     current_position: float
     #: lower bound of possible values which can be reached by this variable
-    min_value: float | None = None
+    min_value: float | None = Field(default=None, validate_default=True)
     #: upper bound  of possible values which can be reached by this variable
-    max_value: float | None = None
+    max_value: float | None = Field(default=None, validate_default=True)
     #: number of steps the value range is divided into used to define the step
     #: if not given.
-    n_steps: conint(ge=1) | None = 10
+    n_steps: PositiveInt | None = 10
     #: If discrete actions are used the step is used to define the new current
     #: position by adding/subtracting it from the current position.
     step: float | None = None
@@ -56,10 +62,10 @@ class VariableLocation(BaseModel):
         super().__init__(**data)
         self._original_position = self.current_position
 
-    @validator("min_value", "max_value", always=True)
+    @field_validator("min_value", "max_value")
     @classmethod
     def set_variable_to_current_position_if_not_given(
-        cls, v, values, field
+        cls, v, info: ValidationInfo
     ) -> float:
         """Validator for min_value and max_value.
 
@@ -68,8 +74,7 @@ class VariableLocation(BaseModel):
 
         Args:
             v ([type]): Value to validate.
-            values ([type]): Already validated values.
-            field ([type]): Name of the field that is currently validated.
+            info: Validation context and previously validated fields.
 
         Raises:
             ParserException: Parser error if current_position is not already
@@ -79,87 +84,82 @@ class VariableLocation(BaseModel):
             float: value of the validated value.
         """
         if v is None:
-            if "current_position" in values:
-                return values["current_position"]
+            if "current_position" in info.data:
+                return info.data["current_position"]
             else:
                 raise ParserException(
                     "VariableLocation",
-                    field,
+                    info.field_name,
                     "Please correctly define the current position.",
                 )
         return v
 
-    @validator("max_value", always=True)
+    @field_validator("max_value")
     @classmethod
     def check_max_value_is_greater_than_current_value(
-        cls, v, values, field
+        cls, v, info: ValidationInfo
     ) -> float:
         """Validates that the max value is greater-equal to the current value.
 
         Args:
             v ([type]): Value to validate.
-            values ([type]): Already validated values.
-            field ([type]): Name of the field that is currently validated.
+            info: Validation context and previously validated fields.
 
         Returns:
             float: value of the validated value.
         """
-        if v < values["current_position"]:
+        if (
+            "current_position" in info.data
+            and v < info.data["current_position"]
+        ):
             raise ParserException(
                 "VariableLocation",
-                field,
-                f"The current_value {values['current_position']} must be"
+                info.field_name,
+                f"The current_value {info.data['current_position']} must be"
                 f" smaller or equal to the max_value {v}.",
             )
         return v
 
-    @validator("min_value", always=True)
+    @field_validator("min_value")
     @classmethod
     def check_min_value_is_smaller_than_current_value(
-        cls, v, values, field
+        cls, v, info: ValidationInfo
     ) -> float:
         """Validates that the min value is smaller-equal to the current value.
 
         Args:
             v ([type]): Value to validate.
-            values ([type]): Already validated values.
-            field ([type]): Name of the field that is currently validated.
+            info: Validation context and previously validated fields.
 
         Returns:
             float: value of the validated value.
         """
-        if v > values["current_position"]:
+        if (
+            "current_position" in info.data
+            and v > info.data["current_position"]
+        ):
             raise ParserException(
                 "VariableLocation",
-                field,
-                f"The current_value {values['current_position']} must be "
+                info.field_name,
+                f"The current_value {info.data['current_position']} must be "
                 f"bigger or equal to the max_value {v}.",
             )
         return v
 
-    @root_validator
-    @classmethod
-    def define_step(cls, values: dict[str, Any]) -> dict[str, Any]:
+    @model_validator(mode="after")
+    def define_step(self) -> VariableLocation:
         """Validator for class.
 
         Validation function that defines the step taken if the action would be
         discrete. If nothing is given for the calculation a n_steps default
         value of 10 is used.
 
-        Args:
-            values (Dict[str, Any]): Validated variables of the object.
-
         Returns:
-            Dict[str, Any]: Validated variables but if steps was not given
-                before now it has a value.
+            VariableLocation: Variable with its step size set.
         """
-        step, n_steps, min_value, max_value = (
-            values.get("step"),
-            values.get("n_steps"),
-            values.get("min_value"),
-            values.get("max_value"),
-        )
-        value_range = max_value - min_value
+        step = self.step
+        n_steps = self.n_steps
+        value_range = self.max_value - self.min_value
         if step is not None:
             if step > value_range:
                 get_parser_logger().warning(
@@ -167,15 +167,15 @@ class VariableLocation(BaseModel):
                     f" this variable {value_range}. This is not intended "
                     "behavior."
                 )
-            return values  # if step length is defined ignore n_steps
+            return self  # if step length is defined ignore n_steps
         elif n_steps is None:
             # if discrete but neither step nor n_steps is defined a default 10
             # steps are assumed.
             n_steps = 10
         step = value_range / n_steps
-        values["step"] = step
-        values["n_steps"] = n_steps
-        return values
+        self.step = step
+        self.n_steps = n_steps
+        return self
 
     def is_action(self) -> bool:
         """Boolean if variable defines an action.
@@ -262,10 +262,10 @@ class ShapeDefinition(BaseModel):
         """
         return int(len(self.control_points) * len(self.control_points[0]))
 
-    @validator("control_points", each_item=True, pre=True)
+    @field_validator("control_points", mode="before")
     @classmethod
     def convert_all_control_point_locations_to_variable_locations(
-        cls, v, values
+        cls, v, info: ValidationInfo
     ):
         """Validator control_points.
 
@@ -275,26 +275,33 @@ class ShapeDefinition(BaseModel):
 
         Args:
             v ([type]): value to validate
-            values ([type]): already validated values
+            info: Validation context and previously validated fields.
 
         Returns:
             [type]: validated value
         """
+        if not isinstance(v, (list, tuple)):
+            return v
+        return [
+            cls._convert_control_point(row, info.data.get("save_location"))
+            if isinstance(row, (list, tuple))
+            else row
+            for row in v
+        ]
+
+    @staticmethod
+    def _convert_control_point(point, save_location):
+        """Normalize numeric coordinates before model validation."""
         new_list = []
-        for element in v:
-            if type(element) is VariableLocation:
+        for element in point:
+            if isinstance(element, (VariableLocation, dict)):
                 new_list.append(element)
-            elif type(element) in [dict, OrderedDict]:
-                new_list.append(VariableLocation(**element))
             else:
                 try:
-                    element = float(element)
-                    new_list.append(
-                        VariableLocation(
-                            current_position=element,
-                            save_location=values["save_location"],
-                        )
-                    )
+                    new_list.append({
+                        "current_position": float(element),
+                        "save_location": save_location,
+                    })
                 except (ValueError, TypeError):
                     raise ParserException(
                         "ShapeDefinition",

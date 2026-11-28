@@ -8,10 +8,13 @@ import datetime
 import pathlib
 from typing import Any, Literal
 
-from pydantic.v1 import PrivateAttr, validator
+from pydantic import Field, PrivateAttr, ValidationInfo, field_validator
 
 from releso.base_model import BaseModel
+from releso.exceptions import ParserException
 from releso.util.logger import VerbosityLevel, logging, set_up_logger
+
+LogLevelName = Literal["ERROR", "WARNING", "DEBUG", "INFO"]
 
 
 class Verbosity(BaseModel):
@@ -28,14 +31,16 @@ class Verbosity(BaseModel):
 
     #: VerbosityLevel of the parser logger. This logger should only generate
     #: messages during the setup of the experiment.
-    parser: Literal["ERROR", "WARNING", "DEBUG", "INFO"] = "INFO"
+    parser: VerbosityLevel = Field(default="INFO", validate_default=True)
     #: VerbosityLevel of the environment parsers. These loggers will generate
     #: messages during the execution of the experiments.
     #: (Training and Validation)
-    environment: Literal["ERROR", "WARNING", "DEBUG", "INFO"] = "INFO"
+    environment: VerbosityLevel = Field(default="INFO", validate_default=True)
     #: Path where the log files should be saved to. Will be inside the
     #: base_save_location.
-    logfile_location: str = "logging/"
+    logfile_location: pathlib.Path = Field(
+        default="logging/", validate_default=True
+    )
     #: Whether or not to also print the log messages to the console.
     console_logging: bool = False
     #: Base name of all logger. Defaults to "ReLeSO"
@@ -49,30 +54,37 @@ class Verbosity(BaseModel):
     #: save different loggers for the different instances
     _environment_validation_logger: str = PrivateAttr(default="")
 
-    @validator("parser", "environment", always=True)
+    @field_validator(
+        "parser",
+        "environment",
+        mode="before",
+        json_schema_input_type=LogLevelName,
+    )
     @classmethod
-    def convert_literal_str_to_verbosity_level(cls, v):
-        """Validator for parser and environment variable.
+    def convert_literal_str_to_verbosity_level(
+        cls, value: str
+    ) -> VerbosityLevel:
+        """Convert a configuration log-level name to its enum value."""
+        if isinstance(value, str) and value in VerbosityLevel.__members__:
+            return VerbosityLevel[value]
+        raise ValueError("Expected one of ERROR, WARNING, DEBUG, or INFO.")
 
-        Validation function converting the string representation of the enum
-        to the correct enum item.
+    @field_validator(
+        "logfile_location", mode="before", json_schema_input_type=str
+    )
+    @classmethod
+    def _validate_logfile_location(
+        cls, value: str, info: ValidationInfo
+    ) -> pathlib.Path:
+        """Resolve the configured log directory against the run directory."""
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = str(value)
+        if not isinstance(value, str):
+            raise ParserException(
+                "Verbosity", "logfile_location", "Expected a directory string."
+            )
+        return cls.make_logfile_location_absolute(value, info.data)
 
-        Args:
-            v (str)): String representation of the VerbosityLevel
-
-        Returns:
-            VerbosityLevel: Enum object of the wanted value
-        """
-        if v == "ERROR":
-            return VerbosityLevel.ERROR
-        elif v == "WARNING":
-            return VerbosityLevel.WARNING
-        elif v == "DEBUG":
-            return VerbosityLevel.DEBUG
-        elif v == "INFO":
-            return VerbosityLevel.INFO
-
-    @validator("logfile_location", always=True)
     @classmethod
     def make_logfile_location_absolute(cls, v, values):
         """Validation function resolves and makes the log path absolute.
@@ -82,7 +94,7 @@ class Verbosity(BaseModel):
 
         Args:
             v (str): [description]
-            values ([type]): [description]
+            values: Previously validated fields.
 
         Returns:
             pathlib.Path:

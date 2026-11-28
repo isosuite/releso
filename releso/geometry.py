@@ -6,12 +6,12 @@ definition of the problem.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
 import numpy as np
 from gymnasium import spaces
-from pydantic.v1 import PrivateAttr
+from pydantic import Field, PrivateAttr
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException
@@ -27,7 +27,10 @@ except ImportError as e:  # pragma: no cover
 
     FFD = ModuleImportRaiser("splinepy", str(e))
 
-ShapeTypes = ShapeDefinition | BSplineDefinition | NURBSDefinition
+ShapeTypes = Annotated[
+    ShapeDefinition | BSplineDefinition | NURBSDefinition,
+    Field(union_mode="left_to_right"),
+]
 
 
 class Geometry(BaseModel):
@@ -38,7 +41,9 @@ class Geometry(BaseModel):
     #: the action space. If only a single shape is used this can be
     #: a single shape definition, if multiple shapes are used this can be
     #: a list of shape definitions.
-    shape_definition: ShapeTypes | list[ShapeTypes]
+    shape_definition: ShapeTypes | list[ShapeTypes] = Field(
+        union_mode="left_to_right"
+    )
     #: use the action space for the observations. If this is set to False
     #: please note that you need to define your own observation via a
     #: :py:class:`releso.spor.SPORObject`
@@ -365,4 +370,6 @@ class FFDGeometry(Geometry):
             return self._FFD.mesh.vertices
 
 
-GeometryTypes = Geometry | FFDGeometry
+GeometryTypes = Annotated[
+    Geometry | FFDGeometry, Field(union_mode="left_to_right")
+]
