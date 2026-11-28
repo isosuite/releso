@@ -28,8 +28,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 import numpy as np
-from pydantic import UUID4, Field, conint, validator
-from pydantic.fields import PrivateAttr
+from pydantic.v1 import UUID4, Field, PrivateAttr, conint, validator
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException

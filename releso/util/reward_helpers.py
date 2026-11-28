@@ -16,7 +16,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Any
 
-from pydantic.types import UUID4
+from pydantic.v1 import UUID4
 
 
 def spor_com_parse_arguments(

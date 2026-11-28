@@ -16,9 +16,7 @@ from uuid import uuid4
 import gymnasium
 import numpy as np
 from gymnasium import spaces
-from pydantic import UUID4, conint
-from pydantic.class_validators import validator
-from pydantic.fields import PrivateAttr
+from pydantic.v1 import UUID4, PrivateAttr, conint, validator
 from stable_baselines3.common.monitor import Monitor
 
 from releso.base_model import BaseModel

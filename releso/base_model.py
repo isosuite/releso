@@ -11,7 +11,7 @@ import pathlib
 from collections import OrderedDict
 from typing import Any
 
-import pydantic
+from pydantic import v1 as pydantic
 
 from releso.util.logger import logging
 from releso.util.util_funcs import get_path_extension

@@ -8,8 +8,7 @@ import datetime
 import pathlib
 from typing import Any, Literal
 
-from pydantic import validator
-from pydantic.fields import PrivateAttr
+from pydantic.v1 import PrivateAttr, validator
 
 from releso.base_model import BaseModel
 from releso.util.logger import VerbosityLevel, logging, set_up_logger

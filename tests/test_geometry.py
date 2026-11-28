@@ -3,7 +3,7 @@ import copy
 import numpy as np
 import pytest
 from gymnasium import spaces
-from pydantic import ValidationError
+from pydantic.v1 import ValidationError
 
 from releso.geometry import FFDGeometry, Geometry
 from releso.shape_parameterization import ShapeDefinition

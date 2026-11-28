@@ -34,8 +34,7 @@ import datetime
 import pathlib
 from typing import Any, Literal
 
-from pydantic import Field
-from pydantic.types import FilePath
+from pydantic.v1 import Field, FilePath
 from stable_baselines3 import A2C, DDPG, DQN, PPO, SAC
 from stable_baselines3.common.base_class import BaseAlgorithm
 

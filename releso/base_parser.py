@@ -11,8 +11,7 @@ from copy import deepcopy
 from typing import Any
 
 import numpy as np
-from pydantic.fields import Field, PrivateAttr
-from pydantic.types import conint
+from pydantic.v1 import Field, PrivateAttr, conint
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.callbacks import StopTrainingOnMaxEpisodes
 from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecEnv

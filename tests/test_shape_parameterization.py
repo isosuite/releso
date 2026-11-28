@@ -1,9 +1,9 @@
 from collections import OrderedDict
 
 import numpy as np
-import pydantic
 import pytest
 from conftest import dir_save_location_path
+from pydantic import v1 as pydantic
 
 from releso.shape_parameterization import ShapeDefinition, VariableLocation
 from releso.util.logger import VerbosityLevel

@@ -6,8 +6,7 @@ import pathlib
 from typing import Any
 
 from gymnasium import Env
-from pydantic.class_validators import validator
-from pydantic.types import conint, conlist
+from pydantic.v1 import conint, conlist, validator
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.evaluation import evaluate_policy

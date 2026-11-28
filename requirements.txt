@@ -1,4 +1,4 @@
-pydantic<2
+pydantic>=2.14.4,<3
 stable_baselines3
 tensorboard
 hjson

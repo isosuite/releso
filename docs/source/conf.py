@@ -18,7 +18,7 @@ import inspect
 import sys
 from unittest.mock import MagicMock
 
-from pydantic import BaseModel
+from pydantic.v1 import BaseModel
 from sphinx.ext.napoleon import _skip_member
 
 vedo_mock = MagicMock()
