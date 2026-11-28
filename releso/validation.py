@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pathlib
-from typing import Any
+from typing import Annotated, Any
 
 from gymnasium import Env
-from pydantic.v1 import conint, conlist, validator
+from pydantic import Field, PositiveInt, ValidationInfo, field_validator
 from stable_baselines3.common.base_class import BaseAlgorithm
 from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.evaluation import evaluate_policy
@@ -25,11 +25,13 @@ class Validation(BaseModel):
     """
 
     #: How many timesteps should pass by learning between validation runs
-    validation_freq: conint(ge=1) | None
+    validation_freq: PositiveInt | None = None
     #: Either a list of specific values to do the validation for, or an
     #: integer denoting the number of validations to conduct. The given
     #: validation values will be [0, validation_values-1].
-    validation_values: conlist(float, min_items=1) | conint(ge=1)
+    validation_values: (
+        Annotated[list[float], Field(min_length=1)] | PositiveInt
+    )
     #: Whether or not to save the best agent. If agent is not saved only
     #: results will be reported by the agent which produced them will not be
     #: saved.
@@ -38,21 +40,25 @@ class Validation(BaseModel):
     validate_on_training_end: bool
     #: after how many timesteps inside a single episode should the episode be
     #: terminated.
-    max_timesteps_in_episode: conint(ge=1) | None = None
+    max_timesteps_in_episode: PositiveInt | None = None
     #: Should the episode be terminated if the geometry representation has not
     #: changed between timesteps?
     end_episode_on_geometry_not_changed: bool = False
     #: What reward should be added to the step reward if the geometry was not
     #: changed for the defined number of steps.
-    reward_on_geometry_not_changed: float | None = None
+    reward_on_geometry_not_changed: float | None = Field(
+        default=None, validate_default=True
+    )
     #: What reward should be added to the step reward if the maximal timesteps
     #: per episode is exceeded.
-    reward_on_episode_exceeds_max_timesteps: float | None = None
+    reward_on_episode_exceeds_max_timesteps: float | None = Field(
+        default=None, validate_default=True
+    )
 
-    @validator("reward_on_geometry_not_changed", always=True)
+    @field_validator("reward_on_geometry_not_changed")
     @classmethod
     def check_if_reward_given_if_geometry_not_change_episode_killer_activated(
-        cls, value: float, values: dict[str, Any]
+        cls, value: float, info: ValidationInfo
     ) -> float:
         """Validator for reward_on_geometry_not_changed.
 
@@ -62,7 +68,7 @@ class Validation(BaseModel):
 
         Args:
             value (float): value to validate
-            values (Dict[str, Any]): previously validated values
+            info: Validation context and previously validated fields.
             (here end_episode_on_geometry_not_changed is important)
 
         Raises:
@@ -74,7 +80,7 @@ class Validation(BaseModel):
         """
         # due to pydantic this first statement should never be able to happen
         if (
-            "end_episode_on_geometry_not_changed" not in values
+            "end_episode_on_geometry_not_changed" not in info.data
         ):  # pragma: no cover
             raise ParserException(
                 "Validation",
@@ -85,8 +91,8 @@ class Validation(BaseModel):
                 "function.",
             )
         if value is not None and (
-            values["end_episode_on_geometry_not_changed"] is None
-            or not values["end_episode_on_geometry_not_changed"]
+            info.data["end_episode_on_geometry_not_changed"] is None
+            or not info.data["end_episode_on_geometry_not_changed"]
         ):
             raise ParserException(
                 "Validation",
@@ -94,7 +100,7 @@ class Validation(BaseModel):
                 "Reward can only be set if end_episode_on_geometry_not_changed"
                 " is true.",
             )
-        if values["end_episode_on_geometry_not_changed"] and value is None:
+        if info.data["end_episode_on_geometry_not_changed"] and value is None:
             get_parser_logger().warning(
                 "Please set a reward value for geometry not changed if episode"
                 " should end on it. Will set 0 for you now, but this might not"
@@ -103,10 +109,10 @@ class Validation(BaseModel):
             value = 0.0
         return value
 
-    @validator("reward_on_episode_exceeds_max_timesteps", always=True)
+    @field_validator("reward_on_episode_exceeds_max_timesteps")
     @classmethod
     def check_if_reward_given_if_max_steps_killer_activated(
-        cls, value: float, values: dict[str, Any]
+        cls, value: float, info: ValidationInfo
     ) -> float:
         """Validator for reward_on_episode_exceeds_max_timesteps.
 
@@ -116,7 +122,7 @@ class Validation(BaseModel):
 
         Args:
             value (float): value to validate
-            values (Dict[str, Any]): previously validated values
+            info: Validation context and previously validated fields.
             (here max_timesteps_in_episode is important)
 
         Raises:
@@ -127,7 +133,7 @@ class Validation(BaseModel):
             float: reward for the specified occurrence.
         """
         # due to pydantic this first statement should never be able to happen
-        if "max_timesteps_in_episode" not in values:  # pragma: no cover
+        if "max_timesteps_in_episode" not in info.data:  # pragma: no cover
             raise ParserException(
                 "Validation",
                 "reward_on_episode_exceeds_max_timesteps",
@@ -136,8 +142,8 @@ class Validation(BaseModel):
                 "otherwise this variable would have no function.",
             )
         if value is not None and (
-            values["max_timesteps_in_episode"] is None
-            or not values["max_timesteps_in_episode"]
+            info.data["max_timesteps_in_episode"] is None
+            or not info.data["max_timesteps_in_episode"]
         ):
             raise ParserException(
                 "Validation",
@@ -145,7 +151,7 @@ class Validation(BaseModel):
                 "Reward can only be set if max_timesteps_in_episode is a "
                 "positive integer.",
             )
-        if values["max_timesteps_in_episode"] and value is None:
+        if info.data["max_timesteps_in_episode"] and value is None:
             get_parser_logger().warning(
                 "Please set a reward value for max time steps exceeded, if "
                 "episode should end on it. Will set 0 for you now, but this "

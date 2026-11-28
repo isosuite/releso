@@ -2,7 +2,7 @@ import datetime
 
 import gymnasium as gym
 import pytest
-from pydantic.v1 import BaseModel
+from pydantic import BaseModel
 from stable_baselines3 import A2C, DDPG, DQN, PPO, SAC
 
 from releso.agent import (

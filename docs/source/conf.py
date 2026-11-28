@@ -18,7 +18,7 @@ import inspect
 import sys
 from unittest.mock import MagicMock
 
-from pydantic.v1 import BaseModel
+from pydantic import BaseModel
 from sphinx.ext.napoleon import _skip_member
 
 vedo_mock = MagicMock()
@@ -72,7 +72,7 @@ intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "numpy": ("https://numpy.org/doc/stable", None),
     "pytorch": ("https://docs.pytorch.org/docs/stable", None),
-    "pydantic": ("https://docs.pydantic.dev/1.10/", None),
+    "pydantic": ("https://docs.pydantic.dev/latest/", None),
     "pandas": ("https://pandas.pydata.org/docs/", None),
     "gymnasium": ("https://gymnasium.farama.org/", None),
     "stable_baselines3": (

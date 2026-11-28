@@ -10,7 +10,13 @@ import copy
 from typing import Any
 
 import numpy as np
-from pydantic.v1 import conint, root_validator, validator
+from pydantic import (
+    Field,
+    PositiveInt,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from releso.base_model import BaseModel
 from releso.exceptions import ParserException
@@ -46,17 +52,19 @@ class SplineSpaceDimension(BaseModel):
     #: Name of the spline dimension used for easier identification
     name: str
     #: number of control points in this dimension
-    number_of_points: conint(ge=1)
+    number_of_points: PositiveInt
     #: degree of the spline in this dimension
-    degree: conint(ge=1)
+    degree: PositiveInt
     #: knot vector describing the knot intervals of the spline in the current
     #: dimension
-    knot_vector: list[float] | None
+    knot_vector: list[float] | None = Field(
+        default=None, validate_default=True
+    )
 
-    @validator("knot_vector", always=True)
+    @field_validator("knot_vector")
     @classmethod
     def validate_knot_vector(
-        cls, v: list[float] | None, values: dict[str, Any]
+        cls, v: list[float] | None, info: ValidationInfo
     ) -> list[float]:
         """Validator for knot_vector.
 
@@ -64,8 +72,7 @@ class SplineSpaceDimension(BaseModel):
 
         Args:
             v ([type]): Value to validate.
-            values ([type]): Already validated values.
-            field ([type]): Name of the field that is currently validated.
+            info: Validation context and previously validated fields.
 
         Raises:
             ParserException: Emitted parser error.
@@ -74,11 +81,11 @@ class SplineSpaceDimension(BaseModel):
             float: value of the validated value.
         """
         if (
-            "number_of_points" in values
-            and "degree" in values
-            and "name" in values
+            "number_of_points" in info.data
+            and "degree" in info.data
+            and "name" in info.data
         ):
-            n_knots = values["number_of_points"] + values["degree"] + 1
+            n_knots = info.data["number_of_points"] + info.data["degree"] + 1
         else:
             raise ParserException(
                 "SplineSpaceDimension",
@@ -89,7 +96,7 @@ class SplineSpaceDimension(BaseModel):
             )
         if isinstance(v, list):
             get_parser_logger().debug(
-                f"The knot_vector for dimension {values['name']} is given."
+                f"The knot_vector for dimension {info.data['name']} is given."
             )
             if len(v) == n_knots:
                 return v
@@ -103,10 +110,10 @@ class SplineSpaceDimension(BaseModel):
                 )
         elif v is None:
             get_parser_logger().debug(
-                f"The knot_vector for dimension {values['name']} is not given,"
+                f"The knot_vector for dimension {info.data['name']} is not given,"
                 f" trying to generate one in the open format."
             )
-            starting_ending = values["degree"] + 1
+            starting_ending = info.data["degree"] + 1
             middle = n_knots - (2 * starting_ending)
             if middle >= 0:
                 knot_vec = list(
@@ -151,32 +158,31 @@ class SplineDefinition(ShapeDefinition):
     #: Definition of the space dimensions of the spline
     space_dimensions: list[SplineSpaceDimension]
     # #: Non parametric spline dimensions is currently not used.
-    # spline_dimension: conint(ge=1)
+    # spline_dimension: PositiveInt
     #: control points of the spline.
-    control_points: list[list[VariableLocation]] | None
+    control_points: list[list[VariableLocation]] | None = None
 
-    @root_validator(pre=True)
+    @model_validator(mode="before")
     @classmethod
-    def make_default_control_point_grid(
-        cls, values: dict[str, Any]
-    ) -> list[list[VariableLocation]]:
+    def make_default_control_point_grid(cls, values: Any) -> Any:
         """Validator for control_point_variables.
 
         If value is None a equidistant grid of control points will be given
         with variability of half the space between the each control point.
 
         Args:
-            v ([type]): Value to validate.
-            values ([type]): Already validated values.
-            field ([type]): Name of the field that is currently validated.
+            values: Raw model input.
 
         Raises:
             ParserException: Emitted parser error.
 
         Returns:
-            List[List[VariableLocation]]: Definition of the control_points
+            Model input with default control points when needed.
         """
+        if not isinstance(values, dict):
+            return values
         if not values.get("control_points"):
+            values = values.copy()
             if "space_dimensions" not in values:
                 raise ParserException(
                     "SplineDefinition",
@@ -339,21 +345,20 @@ class NURBSDefinition(SplineDefinition):
     #: the spline definition class. Can be fixed or changeable
     weights: list[float | VariableLocation]
 
-    @validator("weights")
+    @field_validator("weights")
     @classmethod
     def validate_weights(
         cls,
-        v: list[float | VariableLocation] | None,
-        values: dict[str, Any],
+        v: list[float | VariableLocation],
+        info: ValidationInfo,
     ) -> list[float | VariableLocation]:
         """Validator for variable weights.
 
-        Validate if the correct number of weights are present in the weight
-        vector. If weight vector is not given weight vector should be all ones.
+        Check that the vector contains one weight per control point.
 
         Args:
             v (List[Union[float, VariableLocation]]): Value to validate
-            values (Dict[str, Any]): Previously validated variables
+            info: Validation context and previously validated fields.
 
         Raises:
             ParserException: Parser Error
@@ -361,9 +366,11 @@ class NURBSDefinition(SplineDefinition):
         Returns:
             List[Union[float, VariableLocation]]: Filled weight vector.
         """
+        if "space_dimensions" not in info.data:
+            return v
         n_cp = np.prod([
             space_dim.number_of_points
-            for space_dim in values["space_dimensions"]
+            for space_dim in info.data["space_dimensions"]
         ])
         if isinstance(v, list):
             if len(v) == n_cp:
@@ -379,46 +386,25 @@ class NURBSDefinition(SplineDefinition):
                     f"control_points {n_cp}.",
                 )
 
-        # actually not functional since this would create a race condition
-        # between BSpline and NURBS, since the only difference is the weights
-        # variable.
-        # elif v is None:
-        #     v = list(np.ones(n_cp))
-
         return v
 
-    @validator("weights", each_item=True)
+    @field_validator("weights")
     @classmethod
-    def convert_weights_into_variable_location(
-        cls, v: float | VariableLocation, values: dict[str, Any]
-    ) -> VariableLocation:
-        """Validator for variable weights.
-
-        Convert all float values in the weight vector into VariableLocations.
-        So that these can also be used as actions.
-
-        Args:
-            v (List[Union[float, VariableLocation]]): Value to validate
-            values (Dict[str, Any]): Previously validated variables
-
-        Returns:
-            List[VariableLocation]: Filled weight vector.
-        """
-        if isinstance(v, float):
-            save_location = str(values["save_location"])
-            return VariableLocation(
-                current_position=v, save_location=save_location
+    def convert_weights_into_variable_locations(
+        cls, weights: list[float | VariableLocation], info: ValidationInfo
+    ) -> list[VariableLocation]:
+        """Convert fixed numeric weights into non-variable control values."""
+        if "save_location" not in info.data:
+            return weights
+        save_location = str(info.data["save_location"])
+        return [
+            VariableLocation(
+                current_position=weight, save_location=save_location
             )
-        elif type(v) is VariableLocation:
-            return v
-        # validated by pydantic
-        # else:
-        #     raise ParserException(
-        #         "SplineDefinition NURBS",
-        #         "weights",
-        #         "The weight vector contains a value which is not a float "
-        #         f"or a VariableLocation. The type is {type(v)}.",
-        #     )
+            if isinstance(weight, float)
+            else weight
+            for weight in weights
+        ]
 
     def get_weights(self) -> list[float]:
         """Returns the weights of the NURBS spline.

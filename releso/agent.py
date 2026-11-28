@@ -32,9 +32,9 @@ from __future__ import annotations
 
 import datetime
 import pathlib
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic.v1 import Field, FilePath
+from pydantic import Field, FilePath
 from stable_baselines3 import A2C, DDPG, DQN, PPO, SAC
 from stable_baselines3.common.base_class import BaseAlgorithm
 
@@ -77,7 +77,7 @@ class BaseAgent(BaseModel):
 
     #: base directory of the tensorboard logs if given an experiment name
     #: with a current timestamp is also added.
-    tensorboard_log: str | None
+    tensorboard_log: str | None = None
 
     def get_next_tensorboard_experiment_name(self) -> str | None:
         """Return tensorboard experiment name.
@@ -278,20 +278,20 @@ class A2CAgent(BaseTrainingAgent):
     #: Value function coefficient for the loss calculation
     vf_coef: float = 0.5
     #: The maximum value fot he gradient clipping
-    max_grad_norm = 0.5
+    max_grad_norm: float = 0.5
     #: RMSProp epsilon. It stabilizes square root computation in denominator
     #: of of RMSProp update
-    rms_prop_eps = 1e-05
+    rms_prop_eps: float = 1e-05
     #: Whether to use RMSprop (default) or Adam as optimizer
-    use_rms_prop = True
+    use_rms_prop: bool = True
     #: Whether to use generalized State Dependent Exploration (gSDE) instead
     #: of action noise exploration (default: False)
-    use_sde = False
+    use_sde: bool = False
     #: Sample a new noise matrix every n steps when using gSDE. Use -1 to
     #: sample only once at the beginning. Default: -1
-    sde_sample_freq = -1
+    sde_sample_freq: int = -1
     #: Whether to normalize or not the advantage
-    normalize_advantage = False
+    normalize_advantage: bool = False
     #: Seed for the pseudo random generators
     seed: int | None = None
     #: Device (cpu, cuda, …) on which the code should be run. Setting it to
@@ -493,12 +493,14 @@ class SACAgent(BaseTrainingAgent):
     #: scale in the original SAC paper.)  Controlling exploration/exploitation
     #: trade-off. Set it to 'auto' to learn it automatically (and 'auto_0.1'
     #: for using 0.1 as initial value)
-    ent_coef: str | float = "auto"
+    ent_coef: str | float = Field(default="auto", union_mode="left_to_right")
     #: update the target network every ``target_network_update_freq`` gradient
     #: steps.
     target_update_interval: int = 1
     #: target entropy when learning ``ent_coef`` (``ent_coef = 'auto'``)
-    target_entropy: str | float = "auto"
+    target_entropy: str | float = Field(
+        default="auto", union_mode="left_to_right"
+    )
     #: Whether to use generalized State Dependent Exploration (gSDE) instead
     #: of action noise exploration (default: False)
     use_sde: bool = False
@@ -606,6 +608,7 @@ class DQNAgent(BaseTrainingAgent):
         return DQN(env=environment, **self.get_additional_kwargs())
 
 
-AgentTypeDefinition = (
-    PPOAgent | DDPGAgent | SACAgent | PretrainedAgent | DQNAgent | A2CAgent
-)
+AgentTypeDefinition = Annotated[
+    PPOAgent | DDPGAgent | SACAgent | PretrainedAgent | DQNAgent | A2CAgent,
+    Field(union_mode="left_to_right"),
+]
