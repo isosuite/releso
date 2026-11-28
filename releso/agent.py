@@ -493,14 +493,12 @@ class SACAgent(BaseTrainingAgent):
     #: scale in the original SAC paper.)  Controlling exploration/exploitation
     #: trade-off. Set it to 'auto' to learn it automatically (and 'auto_0.1'
     #: for using 0.1 as initial value)
-    ent_coef: str | float = Field(default="auto", union_mode="left_to_right")
+    ent_coef: str | float = "auto"
     #: update the target network every ``target_network_update_freq`` gradient
     #: steps.
     target_update_interval: int = 1
     #: target entropy when learning ``ent_coef`` (``ent_coef = 'auto'``)
-    target_entropy: str | float = Field(
-        default="auto", union_mode="left_to_right"
-    )
+    target_entropy: str | float = "auto"
     #: Whether to use generalized State Dependent Exploration (gSDE) instead
     #: of action noise exploration (default: False)
     use_sde: bool = False
