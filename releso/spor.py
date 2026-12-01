@@ -856,8 +856,6 @@ class SPORObjectPythonFunction(SPORObjectExecutor):
             else:
                 if self.use_communication_interface:
                     self.spor_com_interface_add(output, step_return)
-                else:
-                    self._read_observations(None)
                 if self.reward_on_completion:
                     if step_return["reward"]:
                         env_logger.warning(
@@ -1306,8 +1304,6 @@ class SPORObjectCommandLine(SPORObjectExecutor):
                     #     self.spor_com_interface_add(output, step_return)
                     # else:
                     self.spor_com_interface_read(output, step_return)
-                else:
-                    self._read_observations(None)
                 if self.reward_on_completion:
                     if step_return["reward"]:
                         env_logger.warning(

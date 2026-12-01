@@ -1154,26 +1154,25 @@ def test_spor_list_run_simple(dir_save_location, clean_up_provider):
     clean_up_provider(dir_save_location)
 
 
+@pytest.mark.parametrize("observation_count", [3, "3"])
 @pytest.mark.parametrize(
-    "payload, use_interface, message",
+    "payload, message",
     [
-        (b"None", True, "must return a dictionary"),
-        (b"", True, "unreadable response"),
-        (b"no results", True, "unreadable response"),
-        ({}, True, "did not return declared observation"),
-        ({}, False, "did not return declared observation"),
-        ({"observations": None}, True, "did not return declared observation"),
-        ({"observations": [1, 2]}, True, r"shape \(2,\); expected \(3,\)"),
+        (b"None", "must return a dictionary"),
+        (b"", "unreadable response"),
+        (b"no results", "unreadable response"),
+        ({}, "did not return declared observation"),
+        ({"observations": None}, "did not return declared observation"),
+        ({"observations": [1, 2]}, r"shape \(2,\); expected \(3,\)"),
         (
             {"observations": [1, 2, 3, 4]},
-            True,
             r"shape \(4,\); expected \(3,\)",
         ),
-        ({"observations": [1, 2, 3]}, True, None),
+        ({"observations": [1, 2, 3]}, None),
     ],
 )
 def test_spor_list_validates_command_observations(
-    tmp_path, monkeypatch, payload, use_interface, message
+    tmp_path, monkeypatch, observation_count, payload, message
 ):
     output = (
         payload
@@ -1198,9 +1197,9 @@ def test_spor_list_validates_command_observations(
                 "execution_command": "python",
                 "working_directory": str(tmp_path),
                 "reward_on_error": 0.0,
-                "use_communication_interface": use_interface,
+                "use_communication_interface": True,
                 "stop_after_error": False,
-                "additional_observations": 3,
+                "additional_observations": observation_count,
             },
         ],
         reward_aggregation="sum",
@@ -1220,6 +1219,38 @@ def test_spor_list_validates_command_observations(
         np.testing.assert_array_equal(observations[name], [1, 2, 3])
         assert reward == pytest.approx(2.0)
         assert not done
+
+
+@pytest.mark.parametrize(
+    "interface_setting", [{}, {"use_communication_interface": False}]
+)
+def test_spor_observations_pass_through_without_communication(
+    tmp_path, monkeypatch, interface_setting
+):
+    monkeypatch.setattr("releso.spor.call_commandline", lambda *args: (0, b""))
+    spor = SPORList(
+        save_location=tmp_path,
+        steps=[
+            {
+                "name": "legacy_solver",
+                "working_directory": str(tmp_path),
+                "reward_on_error": -1.0,
+                "reward_on_completion": 2.0,
+                "additional_observations": 3,
+                "execution_command": "python",
+                **interface_setting,
+            },
+        ],
+        reward_aggregation="sum",
+    )
+    prior = {"upstream": [0.25]}
+    observations, reward, done, info = spor.run(
+        (prior.copy(), 0.0, False, {}), uuid.uuid4()
+    )
+    assert observations == prior
+    assert reward == pytest.approx(2.0)
+    assert not done
+    assert info["legacy_solver"]["exit_code"] == 0
 
 
 @pytest.mark.parametrize(
