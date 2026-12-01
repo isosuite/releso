@@ -49,6 +49,10 @@ from releso.util.types import ObservationType, RewardType, StepReturnType
 from releso.util.util_funcs import JSONEncoder, call_commandline, join_infos
 
 
+class SPORObservationError(ValueError):
+    """A SPOR step failed to return its declared observations."""
+
+
 class MultiProcessor(BaseModel):
     """Definition of the utilized multiprocessor. Default MPIEXEC.
 
@@ -578,7 +582,14 @@ class SPORObjectExecutor(SPORObject):
             returned_step_dict = literal_eval(
                 output.decode(sys.getdefaultencoding())
             )
-        except SyntaxError as err:
+        except (SyntaxError, ValueError) as err:
+            if self.additional_observations:
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned an unreadable response "
+                    "for its declared observations."
+                ) from err
+            if not isinstance(err, SyntaxError):
+                raise
             self.get_logger().warning(
                 f"An error was thrown while reading in the spor_com_interface "
                 f"return values of the step {self.name}. Please check that "
@@ -590,30 +601,31 @@ class SPORObjectExecutor(SPORObject):
         self.spor_com_interface_add(returned_step_dict, step_dict)
 
     def spor_com_interface_add(
-        self, returned_step_dict: dict[str, Any], step_dict: dict[str, Any]
+        self, returned_step_dict: object, step_dict: dict[str, Any]
     ):
         """Add returned step information of the spor com interface.
 
         Add the newly returned values to the observation, reward, done and
-        info return values.
+        info return values. Undeclared observation names are ignored.
 
         Args:
             returned_step_dict (Dict): Newly received values.
             step_dict (Dict): Dictionary containing the existing step return values.
                 This dictionary is modified in place.
         """
-        # add observations
-        if self.additional_observations is None:
-            pass  # observation do not need to be changed
-        elif isinstance(self.additional_observations, list):
-            for item in self.additional_observations:
-                step_dict["observation"][item.name] = returned_step_dict[
-                    "observations"
-                ][item.name]
-        else:
-            step_dict["observation"][self.additional_observations.name] = (
-                np.array(returned_step_dict["observations"])
+        if not isinstance(returned_step_dict, dict):
+            message = (
+                f"SPOR step {self.name!r} must return a dictionary with "
+                f"its results, got {type(returned_step_dict).__name__}."
             )
+            if self.additional_observations:
+                raise SPORObservationError(message)
+            raise TypeError(message)
+        observations = self._read_observations(
+            returned_step_dict.get("observations")
+        )
+        if observations:
+            step_dict["observation"].update(observations)
 
         join_infos(
             step_dict["info"][self.name],
@@ -626,6 +638,64 @@ class SPORObjectExecutor(SPORObject):
             step_dict["info"]["reset_reason"] = value
         step_dict["done"] = step_dict["done"] or returned_step_dict["done"]
         step_dict["reward"] = returned_step_dict["reward"]
+
+    def _read_observations(self, payload: Any) -> dict[str, Any]:
+        """Validate the step payload before merging its declared observations."""
+        definitions = self.additional_observations
+        if not definitions:
+            return {}
+
+        named_observations = isinstance(definitions, list)
+        if not named_observations:
+            payload = {definitions.name: payload}
+            definitions = [definitions]
+
+        observations = {}
+        for definition in definitions:
+            value = (
+                payload.get(definition.name)
+                if isinstance(payload, dict)
+                else None
+            )
+            if value is None:
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} did not return declared "
+                    f"observation {definition.name!r}."
+                )
+
+            expected_shape = (
+                tuple(definition.observation_shape)
+                if isinstance(definition, ObservationDefinitionMulti)
+                else (1,)
+            )
+            try:
+                observation = np.asarray(value)
+            except (TypeError, ValueError) as error:
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned an invalid value for "
+                    f"observation {definition.name!r}."
+                ) from error
+            if observation.dtype.kind not in "biuf":
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned a nonnumeric value "
+                    f"for observation {definition.name!r}."
+                )
+            if (
+                not isinstance(definition, ObservationDefinitionMulti)
+                and observation.ndim == 0
+            ):
+                observation = observation.reshape(1)
+            if observation.shape != expected_shape:
+                raise SPORObservationError(
+                    f"SPOR step {self.name!r} returned observation "
+                    f"{definition.name!r} with shape {observation.shape}; "
+                    f"expected {expected_shape}."
+                )
+            # Preserve the representation sent to later SPOR steps.
+            observations[definition.name] = (
+                value if named_observations else observation
+            )
+        return observations
 
     def run(
         self,
@@ -785,15 +855,7 @@ class SPORObjectPythonFunction(SPORObjectExecutor):
                     )
             else:
                 if self.use_communication_interface:
-                    if isinstance(output, dict):
-                        self.spor_com_interface_add(output, step_return)
-                    else:  # this should never be accessed with python funcs
-                        raise RuntimeError(
-                            "The output of the internalized python function "
-                            "is not a dictionary. Please check the function "
-                            "and the documentation."
-                        )  # pragma: no cover
-                        # self.spor_com_interface_read(output, step_return)
+                    self.spor_com_interface_add(output, step_return)
                 if self.reward_on_completion:
                     if step_return["reward"]:
                         env_logger.warning(
@@ -1418,6 +1480,8 @@ class SPORList(BaseModel):
                         self._rewards.append(reward)
                     # if info:
                     #     join_infos(info, info, self.logger_name)
+                except SPORObservationError:
+                    raise
                 except Exception as exp:  # pragma: no cover # noqa: BLE001
                     # This should only be reached if a SPORObject has an error
                     error_message = (

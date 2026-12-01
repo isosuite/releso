@@ -72,6 +72,18 @@ To help the user in the development of these external task/steps the framework h
 
 Also look at the examples and tests to see how you can use internalized python functions to speed up execution.
 
+A successful step using the communication interface must return its declared
+``additional_observations`` with the expected shapes. Existing integer observation
+counts are supported. A command-line step with the interface disabled continues
+to pass through incoming observations on success. For a list of
+definitions, return a dictionary from each declared name to its value. A numeric
+scalar is accepted for a single-value definition and remains a scalar when
+passed to later SPOR steps. Missing or nonnumeric values and incorrect shapes
+raise an error that identifies the step and observation. Unreadable responses
+and responses other than dictionaries also raise an error for steps that
+declare observations. Steps skipped on reset and steps that fail to execute
+still use their configured default observations.
+
 Custom Python based SPOR object
 -------------------------------
 
