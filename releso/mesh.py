@@ -379,13 +379,12 @@ class MixdMesh(Mesh):
                     raise ParserException(
                         "Mesh", "path", "Could not locate mien file path."
                     )
-            elif path.suffix == ".xns":
-                if (
-                    path.with_suffix(".mxyz").exists()
-                    and path.with_suffix(".mien").exists()
-                ):
-                    mien_path = path.with_suffix(".mxyz")
-                    mxyz_path = path.with_suffix(".mien")
+            elif path.suffix == ".xns" and (
+                path.with_suffix(".mxyz").exists()
+                and path.with_suffix(".mien").exists()
+            ):
+                mien_path = path.with_suffix(".mxyz")
+                mxyz_path = path.with_suffix(".mien")
 
             if mien_path:
                 self.mien_path = mien_path
