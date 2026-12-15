@@ -42,6 +42,8 @@ repository = "https://github.com/isosuite/releso.git"
 [project.optional-dependencies]
 all = [
     "splinepy[all]>=0.1.2",
+    "gustaf",
+    "meshio",
     "torchvision",
     "releso[visualize]",
 ]
