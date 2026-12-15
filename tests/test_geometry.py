@@ -126,6 +126,63 @@ def test_geometry_init(
         assert geometry.reset() == original_cps
 
 
+def test_geometry_multiple_step_magnitudes_have_signed_actions(
+    dir_save_location,
+):
+    shape = ShapeDefinition(
+        control_points=[
+            [
+                {
+                    "current_position": 0,
+                    "min_value": -1,
+                    "max_value": 1,
+                    "step": [0.1, 0.25],
+                }
+            ]
+        ],
+        save_location=dir_save_location,
+    )
+    geometry = Geometry(
+        shape_definition=shape, save_location=dir_save_location
+    )
+
+    assert geometry.get_action_definition().n == 4
+    # There is no stop action: action IDs are +0.1, -0.1, +0.25, -0.25.
+    geometry.apply_action(2)
+    assert geometry.get_parameter_values() == [[0.25]]
+    geometry.apply_action(3)
+    assert geometry.get_parameter_values() == [[0.0]]
+
+
+def test_geometry_scalar_step_action_ids_remain_unchanged(dir_save_location):
+    shape = ShapeDefinition(
+        control_points=[
+            [
+                {
+                    "current_position": 0,
+                    "min_value": -1,
+                    "max_value": 1,
+                    "step": 0.1,
+                },
+                {
+                    "current_position": 0,
+                    "min_value": -1,
+                    "max_value": 1,
+                    "step": 0.2,
+                },
+            ]
+        ],
+        save_location=dir_save_location,
+    )
+    geometry = Geometry(
+        shape_definition=shape, save_location=dir_save_location
+    )
+
+    assert geometry.get_action_definition().n == 4
+    geometry.apply_action(2)
+    assert geometry.get_parameter_values() == [[0.0, 0.2]]
+
+
 @pytest.mark.parametrize(
     ("discrete_actions"),
     [

@@ -12,6 +12,7 @@ Note:
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import numpy as np
@@ -46,9 +47,9 @@ class VariableLocation(BaseModel):
     #: number of steps the value range is divided into used to define the step
     #: if not given.
     n_steps: PositiveInt | None = 10
-    #: If discrete actions are used the step is used to define the new current
-    #: position by adding/subtracting it from the current position.
-    step: float | None = None
+    #: If discrete actions are used, a scalar or list of positive step
+    #: magnitudes defines the signed moves available for this variable.
+    step: float | list[float] | None = None
 
     # non json variables
     #: Is true if min_value and max_value are not the same value
@@ -161,9 +162,21 @@ class VariableLocation(BaseModel):
         n_steps = self.n_steps
         value_range = self.max_value - self.min_value
         if step is not None:
-            if step > value_range:
+            steps = step if isinstance(step, list) else [step]
+            if not steps:
+                raise ValueError("step must contain at least one magnitude.")
+            if any(not math.isfinite(item) or item < 0 for item in steps):
+                raise ValueError(
+                    "step magnitudes must be finite and non-negative."
+                )
+            if isinstance(step, list) and any(item == 0 for item in steps):
+                raise ValueError(
+                    "step magnitudes in a list must be greater than zero; "
+                    "zero is not a discrete action."
+                )
+            if any(item > value_range for item in steps):
                 get_parser_logger().warning(
-                    f"The defined step {step} is greater than the interval for"
+                    f"A defined step in {step} is greater than the interval for"
                     f" this variable {value_range}. This is not intended "
                     "behavior."
                 )
@@ -193,7 +206,13 @@ class VariableLocation(BaseModel):
             )
         return self._is_action
 
-    def apply_discrete_action(self, increasing: bool) -> float:
+    def get_number_of_discrete_actions(self) -> int:
+        """Return the number of signed discrete moves available."""
+        return 2 * len(self.step) if isinstance(self.step, list) else 2
+
+    def apply_discrete_action(
+        self, increasing: bool, step_index: int = 0
+    ) -> float:
         """Apply a discrete action to the variable.
 
         Apply the a discrete action to the current value. If resulting value
@@ -202,11 +221,19 @@ class VariableLocation(BaseModel):
         Args:
             increasing (bool): Toggle whether or not the value should increase
                 or not.
+            step_index (int): Index of the configured step magnitude to use.
+                Defaults to zero for compatibility with scalar-step callers.
 
         Returns:
             float: Value of the position that the current position is now at.
         """
-        step = self.step if increasing else -self.step
+        if isinstance(self.step, list):
+            magnitude = self.step[step_index]
+        else:
+            if step_index != 0:
+                raise IndexError("Scalar step only supports step_index 0.")
+            magnitude = self.step
+        step = magnitude if increasing else -magnitude
         if not (
             self.min_value <= self.current_position + step <= self.max_value
         ):
