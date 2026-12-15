@@ -200,6 +200,41 @@ def test_variable_location_step_length_warning(
         VariableLocation(**cal_dict)
 
 
+@pytest.mark.parametrize("step", [[0.1, 0.25], [0.25, 0.1]])
+def test_variable_location_accepts_multiple_step_magnitudes(
+    step, dir_save_location
+):
+    variable = VariableLocation(
+        current_position=0,
+        min_value=-1,
+        max_value=1,
+        step=step,
+        save_location=dir_save_location,
+    )
+
+    assert variable.step == step
+    assert variable.get_number_of_discrete_actions() == 4
+    assert variable.apply_discrete_action(True, 0) == pytest.approx(step[0])
+    assert variable.apply_discrete_action(False, 1) == pytest.approx(
+        step[0] - step[1]
+    )
+
+
+@pytest.mark.parametrize(
+    "step",
+    [[], [0], [0.1, 0], [-0.1], [float("nan")], [float("inf")]],
+)
+def test_variable_location_rejects_invalid_step_lists(step, dir_save_location):
+    with pytest.raises(pydantic.ValidationError):
+        VariableLocation(
+            current_position=0,
+            min_value=-1,
+            max_value=1,
+            step=step,
+            save_location=dir_save_location,
+        )
+
+
 @pytest.mark.parametrize(
     "current_position, min_value, max_value, n_steps, step, iterations, "
     "expect_position",

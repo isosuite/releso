@@ -124,12 +124,29 @@ class Geometry(BaseModel):
         self._last_actions = [act.current_position for act in self._actions]
         self.get_logger().debug(f"Applying action {action}")
         if self.discrete_actions:
-            increasing: bool = action % 2 == 0
-            action_index: int = int(action / 2)
-            self.get_logger().debug(
-                f"Setting discrete action, of variable {action_index}."
+            remaining_action = int(action)
+            action_space_size = sum(
+                action_obj.get_number_of_discrete_actions()
+                for action_obj in self._actions
             )
-            self._actions[action_index].apply_discrete_action(increasing)
+            if not 0 <= remaining_action < action_space_size:
+                raise ValueError(f"Discrete action {action} is out of range.")
+            for action_index, action_obj in enumerate(self._actions):
+                action_count = action_obj.get_number_of_discrete_actions()
+                if remaining_action < action_count:
+                    step_index = remaining_action // 2
+                    increasing = remaining_action % 2 == 0
+                    break
+                remaining_action -= action_count
+            else:
+                raise ValueError(f"Discrete action {action} is out of range.")
+            self.get_logger().debug(
+                f"Setting discrete action {remaining_action} of variable "
+                f"{action_index} with step index {step_index}."
+            )
+            self._actions[action_index].apply_discrete_action(
+                increasing, step_index
+            )
         else:
             for new_value, action_obj in zip(
                 action, self._actions, strict=True
@@ -182,7 +199,12 @@ class Geometry(BaseModel):
             gymnasium.spaces.Space: VariableLocations that have 'wriggle' room.
         """
         if self.discrete_actions:
-            return spaces.Discrete(len(self._actions) * 2)
+            return spaces.Discrete(
+                sum(
+                    action.get_number_of_discrete_actions()
+                    for action in self._actions
+                )
+            )
         else:
             return spaces.Box(low=-1, high=1, shape=(len(self._actions),))
 
