@@ -18,7 +18,7 @@ from releso.exceptions import ParserException
 from releso.mesh import MeshExporter, MeshTypes
 from releso.shape_parameterization import ShapeDefinition, VariableLocation
 from releso.spline import BSplineDefinition, NURBSDefinition, SplineDefinition
-from releso.util.types import ObservationType
+from releso.util.types import GustafMeshTypes, ObservationType
 
 try:
     from splinepy.helpme.ffd import FFD
@@ -289,6 +289,7 @@ class FFDGeometry(Geometry):
 
     #: FreeFormDeformation used for the spline based shape optimization
     _FFD: None = PrivateAttr()
+    _source_mesh: GustafMeshTypes | None = PrivateAttr(default=None)
 
     def __init__(self, **data: Any) -> None:
         """Geometry based on a FFD transformation.
@@ -318,9 +319,33 @@ class FFDGeometry(Geometry):
             environment_id (UUID): Environment id.
         """
         super().setup(environment_id=environment_id)
-        self._FFD.mesh = self.mesh.get_mesh()
+        self._source_mesh = self.mesh.get_mesh()
+        try:
+            # splinepy 0.3+ accepts vertex arrays instead of Gustaf meshes.
+            self._FFD.mesh = self._source_mesh.vertices
+        except TypeError:
+            # Keep compatibility with splinepy versions that require a
+            # Gustaf Vertices object.
+            self._FFD.mesh = self._source_mesh
         if self.export_mesh:
             self.export_mesh.adapt_export_path(environment_id=environment_id)
+
+    def _get_deformed_mesh(self) -> GustafMeshTypes:
+        """Return the FFD result as a Gustaf mesh for downstream use.
+
+        Older splinepy versions keep the Gustaf mesh in the FFD object. Newer
+        versions return only the deformed vertices, so rebuild the Gustaf mesh
+        with the original connectivity and metadata in that case.
+        """
+        ffd_mesh = self._FFD.mesh
+        if hasattr(ffd_mesh, "vertices"):
+            return ffd_mesh
+
+        if self._source_mesh is None:
+            raise RuntimeError("FFD geometry has not been set up.")
+        mesh = self._source_mesh.copy()
+        mesh.vertices = ffd_mesh
+        return mesh
 
     def apply_action(
         self, action: list[float] | int
@@ -361,13 +386,12 @@ class FFDGeometry(Geometry):
                 vertices of the mesh.
         """
         self._FFD.spline = self.shape_definition.get_shape()
-        # since self._FFD.mesh (this will perform the ffd) is called in the
-        # export function it does not need to be called here
+        deformed_mesh = self._get_deformed_mesh()
         if self.export_mesh:
-            self.export_mesh.export_mesh(self._FFD.mesh)
+            self.export_mesh.export_mesh(deformed_mesh)
             return self.export_mesh.get_export_path()
         else:
-            return self._FFD.mesh.vertices
+            return deformed_mesh.vertices
 
 
 GeometryTypes = Annotated[
