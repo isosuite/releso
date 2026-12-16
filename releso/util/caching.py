@@ -261,7 +261,6 @@ class RelesoSporCache:
         Returns:
             CachedValue: An instance of CachedValue containing the cached data.
         """
-        print(row)
         if self.error_handling:
             value = [json.loads(r) for r in row[:-1]]
         else:
