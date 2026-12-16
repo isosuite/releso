@@ -8,9 +8,13 @@ tags:
 authors:
   - name: Clemens David Fricke
     affiliation: 1
+  - name: Daniel Wolff
+    affiliation: 2
 affiliations:
   - name: Institute for Lightweight Design and Structural Biomechanics, TU Wien, Austria
     index: 1
+  - name: Institute for Mathematics and Computer-Based Simulation, University of the Bundeswehr Munich, Germany
+    index: 2
 date: 28 November 2026
 bibliography: paper.bib
 ---
