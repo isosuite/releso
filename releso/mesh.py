@@ -281,7 +281,16 @@ class MixdMesh(Mesh):
             path = pathlib.Path(self.path).expanduser().resolve()
             mxyz_path = None
             mien_path = None
-            if path.exists():
+            if path.suffix == ".xns":
+                mxyz_path = path.with_suffix(".mxyz")
+                mien_path = path.with_suffix(".mien")
+                if not mxyz_path.is_file() or not mien_path.is_file():
+                    raise ParserException(
+                        "MixdMesh",
+                        "path",
+                        "Could not locate mxyz and mien files for xns path.",
+                    )
+            elif path.exists():
                 if path.is_dir():
                     get_parser_logger().debug(
                         f"Given path is a directory, trying to find mxyz and "
@@ -379,21 +388,15 @@ class MixdMesh(Mesh):
                     raise ParserException(
                         "Mesh", "path", "Could not locate mien file path."
                     )
-            elif path.suffix == ".xns":
-                if (
-                    path.with_suffix(".mxyz").exists()
-                    and path.with_suffix(".mien").exists()
-                ):
-                    mien_path = path.with_suffix(".mxyz")
-                    mxyz_path = path.with_suffix(".mien")
-
-            if mien_path:
+            if mxyz_path and mien_path:
                 self.mien_path = mien_path
                 self.mxyz_path = mxyz_path
                 self.path = mxyz_path.parent
             else:
-                ParserException(
-                    "MixdMesh", "path", "Could not locate mien and mxyz path"
+                raise ParserException(
+                    "MixdMesh",
+                    "path",
+                    "Could not locate mien and mxyz path",
                 )
             return self
         raise ParserException(

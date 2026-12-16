@@ -341,7 +341,7 @@ def test_mixd_mesh_export_and_get(
     assert "The requested format other is not supported." in str(err.value)
 
     mixd_mesh = MixdMesh(
-        path="export/123/test.xns",
+        path=exported_file / "123" / "test.xns",
         save_location=dir_save_location,
         dimensions=2,
     )
