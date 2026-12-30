@@ -5,13 +5,29 @@
 [![Python Versions](https://img.shields.io/pypi/pyversions/releso)](https://pypi.org/project/releso/)
 [![PyPI - License](https://img.shields.io/pypi/l/releso)](https://github.com/isosuite/releso/blob/main/LICENSE)
 
-Releso is a Library/Framework for
-Reinforcement Learning based Shape Optimization. Please look into the
-Documentation for information on how it works. The instruction on how the
-documentation can be built is given below as well as the instruction on how the
-package can be installed.
-Alternatively, it can be installed from `pip` via `pip install releso`.
+ReLeSO turns a shape optimization problem into a reinforcement learning
+environment. Define the movable parameters of the geometry, then use SPOR
+to run your evaluation steps and return observations and a reward to the agent.
 
+Install with `pip install releso` and start with the
+[five-point example](docs/source/mini_example.rst). Each point can move
+along the x-axis. The reward is the sum of the five x coordinates, so moving
+one point from 0.4 to 0.5 increases the reward by 0.1 if the others stay put.
+
+### Direct or incremental changes?
+
+Set `discrete_actions` in the [geometry](releso/geometry.py). For a single
+movable coordinate bounded by 0 and 1, starting at 0.4 with a step of 0.1:
+
+| Mode | Action | First result | Repeat the action |
+| --- | --- | --- | --- |
+| Discrete (default) | Increase the coordinate by one step | 0.5 | 0.6 |
+| Continuous | Set the normalized coordinate to 0 | 0.5 | 0.5 |
+
+A discrete action picks one variable and a direction. An out-of-bounds step
+leaves the coordinate unchanged. A continuous action supplies one value in
+`[-1, 1]` per variable. Each value maps directly to its allowed range, so
+zero selects the midpoint. See the [parameter methods](releso/shape_parameterization.py).
 
 Documentation generation
 ========================
